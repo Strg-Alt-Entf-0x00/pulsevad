@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "package": "pulsevad",
+  "version": "0.1.3",
+  "wheel": {
+    "filename": "pulsevad-0.1.3-py3-none-any.whl",
+    "sha256": "0f651878ecaf9a6f42cc3adde57756c102759ac090006c007271859218ba39db"
+  },
+  "files": [
+    {
+      "path": "pulsevad/data/pulsevad_2.1k.pth",
+      "destination": "pulsevad_2.1k.pth",
+      "sha256": "37f3ff5db87e6e2f2beec9a31e05e7b0d7b7b48030d7c93365d094e661a6f4b6"
+    },
+    {
+      "path": "pulsevad/data/mel_filterbank.npy",
+      "destination": "mel_filterbank.npy",
+      "sha256": "6db831a2412a81992e6a67e2aa4a0a256722decd1ee09cb39bd933de8cbd34ab"
+    },
+    {
+      "path": "pulsevad-0.1.3.dist-info/licenses/LICENSE",
+      "destination": "LICENSE",
+      "sha256": "38850c88bdcaba5c183e060e966d10b1eb0d5637ccb71cea96374ff094a7329e"
+    }
+  ]
+}
