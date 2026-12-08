@@ -13,11 +13,12 @@ capture. Shared-mode WASAPI converts between this stream and the endpoint's
 mix format; the library converts captured Int16 PCM to Float32 for its callback.
 The core itself never resamples.
 
-The `windows-audio-session-api` dependency remains external and optional:
+The `windows-audio-session-api` dependency is fetched from its pinned Git
+revision when the optional example is enabled:
 
 ```powershell
 cmake -S . -B build `
-  -DPULSEVAD_WASAPI_SOURCE_DIR="D:\github-repositorys\CPP\windows-audio-session-api"
+  -DPULSEVAD_BUILD_WASAPI_EXAMPLE=ON
 cmake --build build --config Release --target pulsevad-wasapi-microphone
 .\build\Release\pulsevad-wasapi-microphone.exe
 ```

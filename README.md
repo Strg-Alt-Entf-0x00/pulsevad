@@ -59,16 +59,17 @@ Examples are enabled for a top-level build and can be disabled when embedding
 the library with `-DPULSEVAD_BUILD_EXAMPLES=OFF`.
 
 The optional [WASAPI microphone example](examples/pulsevad_wasapi_microphone/README.md)
-requires the separate `windows-audio-session-api` source tree and MSVC on
-Windows. Enable it by passing that local source path at configure time:
+fetches the pinned `windows-audio-session-api` Git revision when enabled and
+requires MSVC on Windows:
 
 ```powershell
 cmake -S . -B build-wasapi `
-  -DPULSEVAD_WASAPI_SOURCE_DIR="D:\path\to\windows-audio-session-api"
+  -DPULSEVAD_BUILD_WASAPI_EXAMPLE=ON
 cmake --build build-wasapi --config Release --target pulsevad-wasapi-microphone
 ```
 
-WASAPI is not fetched, installed, or linked into the portable PulseVAD core.
+WASAPI is not fetched unless the optional example is enabled, and is never
+linked into the portable PulseVAD core.
 
 The fixture folders (`speech`, `noise`, `music`, `singing`, and `other`) are
 coarse categories, not frame-level ground-truth annotations. The report is

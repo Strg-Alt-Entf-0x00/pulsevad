@@ -4,10 +4,11 @@ project(PulseVAD VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
+include(FetchContent)
 
 option(PULSEVAD_BUILD_EXAMPLES "Build the standalone usage examples" ${PROJECT_IS_TOP_LEVEL})
-set(PULSEVAD_WASAPI_SOURCE_DIR "" CACHE PATH
-    "Optional local windows-audio-session-api source directory for the microphone example")
+option(PULSEVAD_BUILD_WASAPI_EXAMPLE
+    "Build the optional WASAPI microphone example from its pinned Git repository" OFF)
 
 add_library(pulsevad STATIC
     src/frontend.cpp
@@ -117,24 +118,21 @@ if(PULSEVAD_BUILD_EXAMPLES)
     endif()
 endif()
 
-if(PULSEVAD_WASAPI_SOURCE_DIR)
+if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
     if(NOT PULSEVAD_BUILD_EXAMPLES)
         message(FATAL_ERROR "The WASAPI microphone example requires PULSEVAD_BUILD_EXAMPLES=ON")
     endif()
     if(NOT WIN32 OR NOT MSVC)
         message(FATAL_ERROR "The WASAPI microphone example requires Windows and MSVC")
     endif()
-    if(NOT EXISTS "${PULSEVAD_WASAPI_SOURCE_DIR}/CMakeLists.txt")
-        message(FATAL_ERROR
-            "PULSEVAD_WASAPI_SOURCE_DIR must point to the windows-audio-session-api root")
-    endif()
 
-    set(WASAPI_BUILD_EXAMPLES OFF)
-    set(WASAPI_BUILD_TESTS OFF)
-    add_subdirectory(
-        "${PULSEVAD_WASAPI_SOURCE_DIR}"
-        "${CMAKE_CURRENT_BINARY_DIR}/windows-audio-session-api"
-        EXCLUDE_FROM_ALL)
+    set(WASAPI_BUILD_EXAMPLES OFF CACHE BOOL "Disable WASAPI examples" FORCE)
+    set(WASAPI_BUILD_TESTS OFF CACHE BOOL "Disable WASAPI tests" FORCE)
+    FetchContent_Declare(wasapi
+        GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api.git
+        GIT_TAG 58ce93f7e29b88494fa4bd905aa882271f3d06dd
+    )
+    FetchContent_MakeAvailable(wasapi)
 
     add_executable(
         pulsevad-wasapi-microphone
