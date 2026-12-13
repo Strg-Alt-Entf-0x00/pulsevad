@@ -1,0 +1,44 @@
+# Third-Party Notices
+
+## PulseVAD model and Mel filterbank
+
+The upstream checkpoint, Mel filterbank, and the generated model constants in
+`src/model_data.hpp` are derived from PulseVAD 0.1.3, Copyright (c) 2026 Aydin
+Adnan. They are licensed under the MIT License:
+
+```text
+MIT License
+
+Copyright (c) 2026 Aydin Adnan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Upstream source: <https://github.com/AydinAdnan/PulseVAD>
+Pinned package: <https://pypi.org/project/pulsevad/0.1.3/>
+Verified upstream revision: `af25e79d66830a3fee74541812721f6158fc92b5`
+
+## Optional Windows audio dependency
+
+The WASAPI microphone example can fetch
+<https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api> at commit
+`50f675939e973794827d321d7cac36355be1b010`. Its published documentation and
+checked-in licensing metadata have been reported as inconsistent. Verify its
+current license and include its required notices before redistributing a
+product that enables this optional example.

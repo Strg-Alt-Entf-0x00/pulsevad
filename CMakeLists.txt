@@ -130,7 +130,7 @@ if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
     set(WASAPI_BUILD_TESTS OFF CACHE BOOL "Disable WASAPI tests" FORCE)
     FetchContent_Declare(wasapi
         GIT_REPOSITORY https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api.git
-        GIT_TAG main
+        GIT_TAG 50f675939e973794827d321d7cac36355be1b010
     )
     FetchContent_MakeAvailable(wasapi)
 

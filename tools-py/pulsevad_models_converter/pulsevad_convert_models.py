@@ -65,12 +65,12 @@ def main() -> int:
     parser.add_argument(
         "--checkpoint",
         type=Path,
-        default=PROJECT_ROOT / "models" / "py" / "pulsevad_2.1k.pth",
+        default=PROJECT_ROOT / ".models" / "py" / "pulsevad_2.1k.pth",
     )
     parser.add_argument(
         "--mel-filterbank",
         type=Path,
-        default=PROJECT_ROOT / "models" / "py" / "mel_filterbank.npy",
+        default=PROJECT_ROOT / ".models" / "py" / "mel_filterbank.npy",
     )
     parser.add_argument(
         "--output",

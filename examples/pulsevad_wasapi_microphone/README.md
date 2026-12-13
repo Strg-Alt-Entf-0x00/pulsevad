@@ -17,10 +17,8 @@ The `windows-audio-session-api` dependency is fetched from its pinned Git
 revision when the optional example is enabled:
 
 ```powershell
-cmake -S . -B build `
-  -DPULSEVAD_BUILD_WASAPI_EXAMPLE=ON
-cmake --build build --config Release --target pulsevad-wasapi-microphone
-.\build\Release\pulsevad-wasapi-microphone.exe
+powershell -ExecutionPolicy Bypass -File build.ps1 `
+  -WithWasapi -Target pulsevad-wasapi-microphone -RunTarget
 ```
 
 The dependency's repository documentation currently disagrees with its

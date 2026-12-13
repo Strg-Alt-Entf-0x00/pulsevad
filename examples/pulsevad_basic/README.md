@@ -10,7 +10,6 @@ quality test.
 From the project root:
 
 ```powershell
-cmake -S . -B build
-cmake --build build --config Release --target pulsevad-basic
-.\build\Release\pulsevad-basic.exe
+powershell -ExecutionPolicy Bypass -File build.ps1 `
+  -Target pulsevad-basic -RunTarget
 ```

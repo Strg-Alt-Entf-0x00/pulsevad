@@ -1,0 +1,23 @@
+name: CMake CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B .builds/ci -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build .builds/ci --config Release --parallel
+      - name: Test
+        run: ctest --test-dir .builds/ci --build-config Release --output-on-failure
