@@ -72,8 +72,6 @@ FileSummary evaluate_file(
     double probability_sum = 0.0;
     summary.inference_ms.reserve(summary.windows);
     for (std::size_t window = 0; window < summary.windows; ++window) {
-        const auto start = samples.begin() +
-            static_cast<std::ptrdiff_t>(window * pulsevad::window_samples);
         const std::span<const float> input(
             samples.data() + window * pulsevad::window_samples,
             pulsevad::window_samples);
