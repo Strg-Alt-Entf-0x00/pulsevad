@@ -138,9 +138,9 @@ Run the downloader to fetch the pinned official PulseVAD artifacts:
 tools-py\pulsevad_download_models_py.bat
 ```
 
-It verifies the official PyPI wheel and extracted files against pinned
-SHA-256 values. Existing files with different contents are preserved unless
-`--force` is provided.
+It downloads the pinned official GitHub release files and verifies them
+against SHA-256 values. Existing files with different contents are preserved
+unless `--force` is provided.
 
 To regenerate the C++ header, install NumPy and PyTorch in a development
 environment and run:
