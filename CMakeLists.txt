@@ -5,6 +5,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
 include(FetchContent)
+include(GNUInstallDirs)
 
 option(PULSEVAD_BUILD_EXAMPLES "Build the standalone usage examples" ${PROJECT_IS_TOP_LEVEL})
 option(PULSEVAD_BUILD_WASAPI_EXAMPLE
@@ -144,3 +145,15 @@ if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
         pulsevad-wasapi-microphone
         PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
 endif()
+
+install(TARGETS pulsevad
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(DIRECTORY include/pulsevad
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+install(FILES LICENSE THIRD_PARTY_NOTICES.md
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/PulseVAD
+)

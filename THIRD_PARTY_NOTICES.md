@@ -38,7 +38,8 @@ Verified upstream revision: `af25e79d66830a3fee74541812721f6158fc92b5`
 
 The WASAPI microphone example can fetch
 <https://github.com/Strg-Alt-Entf-0x00/windows-audio-session-api> at commit
-`50f675939e973794827d321d7cac36355be1b010`. Its published documentation and
-checked-in licensing metadata have been reported as inconsistent. Verify its
-current license and include its required notices before redistributing a
-product that enables this optional example.
+`50f675939e973794827d321d7cac36355be1b010`. The pinned commit's `LICENSE`
+identifies the dependency as PolyForm Noncommercial 1.0.0 and carries the same
+required copyright notice as this project's license. The full terms and
+required notice are included in this repository's `LICENSE`; the optional
+microphone example is not part of the installed PulseVAD library.

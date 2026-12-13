@@ -69,9 +69,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1 `
   -WithWasapi -Target pulsevad-wasapi-microphone -RunTarget
 ```
 
-The dependency's published documentation and checked-in licensing metadata
-have previously been reported as inconsistent. Verify its current license
-before redistributing a product that enables this optional example.
+The pinned dependency commit uses the PolyForm Noncommercial License 1.0.0;
+its full terms and required copyright notice are included in this repository's
+`LICENSE` and `THIRD_PARTY_NOTICES.md`. The optional microphone example is not
+part of the installed PulseVAD library.
 
 The project can also be added to another CMake build:
 
@@ -79,6 +80,11 @@ The project can also be added to another CMake build:
 add_subdirectory(path/to/pulsevad)
 target_link_libraries(app PRIVATE PulseVAD::pulsevad)
 ```
+
+For a standalone installation, `cmake --install <build-dir> --prefix <prefix>`
+installs the static library, public headers, and license notices. The complete
+project license and third-party MIT notice are installed under
+`share/licenses/PulseVAD`.
 
 ## API example
 
