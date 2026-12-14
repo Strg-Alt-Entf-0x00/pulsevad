@@ -34,6 +34,26 @@ else()
     target_compile_options(pulsevad PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
+add_library(pulsevad-converter STATIC
+    src/converter/converter.cpp
+)
+add_library(PulseVAD::converter ALIAS pulsevad-converter)
+set_target_properties(pulsevad-converter PROPERTIES EXPORT_NAME converter)
+target_compile_features(pulsevad-converter PUBLIC cxx_std_20)
+target_include_directories(pulsevad-converter
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(pulsevad-converter PUBLIC PulseVAD::pulsevad)
+if(MSVC)
+    target_compile_options(pulsevad-converter PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+else()
+    target_compile_options(pulsevad-converter PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
 if(BUILD_TESTING)
     add_executable(pulsevad-tests tests/test_pulsevad.cpp)
     target_link_libraries(pulsevad-tests PRIVATE PulseVAD::pulsevad)
@@ -44,6 +64,24 @@ if(BUILD_TESTING)
         target_compile_options(pulsevad-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
     endif()
     add_test(NAME pulsevad-tests COMMAND pulsevad-tests)
+
+    add_executable(pulsevad-converter-tests tests/test_converter.cpp)
+    target_link_libraries(pulsevad-converter-tests PRIVATE PulseVAD::converter)
+    if(MSVC)
+        target_compile_options(
+            pulsevad-converter-tests PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+    else()
+        target_compile_options(
+            pulsevad-converter-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+    add_test(
+        NAME pulsevad-converter-tests
+        COMMAND pulsevad-converter-tests
+            "${CMAKE_CURRENT_BINARY_DIR}/converter-test-output"
+            "${CMAKE_COMMAND}"
+            "${CMAKE_GENERATOR}"
+            "${CMAKE_GENERATOR_PLATFORM}"
+            "${CMAKE_GENERATOR_TOOLSET}")
 
     add_executable(pulsevad-wav-tests
         tests/test_wav_reader.cpp

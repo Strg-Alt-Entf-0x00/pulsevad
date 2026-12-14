@@ -153,6 +153,11 @@ The exporter validates tensor shapes, finite values, Mel-filterbank layout,
 and sparse-filter structure before writing. It records SHA-256 hashes in the
 generated header. No Python packages or model downloads are needed to build or
 run the C++ library.
+Maintainers can still use `pulsevad::convert_model` with a Safetensors export
+to regenerate the compile-time `src/model_data.hpp`. That build-time route is
+not needed by host apps; they should use `convert_official_model` and the
+loadable `.pulsevad` file. No Python or PyTorch package is needed to build,
+convert, or run the native app path.
 
 When local WAV fixtures are present at configure time, CTest registers an
 additional fixture test. It checks WAV decoding, arbitrary streaming chunk
