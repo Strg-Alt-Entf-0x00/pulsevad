@@ -1,7 +1,5 @@
 #include "frontend.hpp"
 
-#include "model_data.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -69,7 +67,7 @@ void fft(std::array<Complex, fft_size>& values) {
 
 }  // namespace
 
-void extract_features(const float* audio, Features& output) {
+void extract_features(const float* audio, Features& output, const ModelData& model) {
     if (audio == nullptr) {
         throw std::invalid_argument("PulseVAD audio window must not be null");
     }
@@ -134,7 +132,7 @@ void extract_features(const float* audio, Features& output) {
         }
 
         for (int mel_bin = 0; mel_bin < feature_bins; ++mel_bin) {
-            const auto& filter = model::mel_bins[static_cast<std::size_t>(mel_bin)];
+            const auto& filter = model.mel_bins[static_cast<std::size_t>(mel_bin)];
             double mel_energy = 0.0;
             for (std::size_t offset = 0; offset < filter.count; ++offset) {
                 const std::size_t fft_bin =
@@ -142,7 +140,7 @@ void extract_features(const float* audio, Features& output) {
                 const std::size_t weight_index =
                     static_cast<std::size_t>(filter.offset) + offset;
                 mel_energy += power[fft_bin] *
-                    static_cast<double>(model::mel_weights[weight_index]);
+                    static_cast<double>(model.mel_weights[weight_index]);
             }
             log_mel[static_cast<std::size_t>(mel_bin)]
                    [static_cast<std::size_t>(frame)] = std::log(mel_energy + epsilon);

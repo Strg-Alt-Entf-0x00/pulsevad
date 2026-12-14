@@ -4,8 +4,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <memory>
 #include <span>
 #include <vector>
+
+namespace pulsevad::detail {
+struct ModelData;
+}
 
 namespace pulsevad {
 
@@ -28,7 +34,13 @@ struct WindowResult {
 
 class Detector final {
 public:
+    Detector();
+    explicit Detector(const std::filesystem::path& model_file);
+
     [[nodiscard]] float probability(std::span<const float> mono_16khz_window) const;
+
+private:
+    std::shared_ptr<const detail::ModelData> model_;
 };
 
 class SpeechSegmenter final {
@@ -49,6 +61,8 @@ private:
 class StreamingDetector final {
 public:
     explicit StreamingDetector(Config config = {});
+    explicit StreamingDetector(
+        const std::filesystem::path& model_file, Config config = {});
 
     [[nodiscard]] std::vector<WindowResult> push(std::span<const float> mono_16khz_samples);
     void set_config(Config config);

@@ -1,6 +1,7 @@
 #include <pulsevad/pulsevad.hpp>
 
 #include "frontend.hpp"
+#include "model.hpp"
 
 #include <algorithm>
 #include <array>
@@ -97,7 +98,8 @@ void test_official_model_goldens() {
 void test_official_frontend_goldens() {
     const auto input = sine(440.0F, 0.5F);
     pulsevad::detail::Features features{};
-    pulsevad::detail::extract_features(input.data(), features);
+    pulsevad::detail::extract_features(
+        input.data(), features, *pulsevad::detail::embedded_model());
 
     struct FeatureGolden {
         std::size_t index;

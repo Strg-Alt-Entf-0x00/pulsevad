@@ -14,6 +14,7 @@ option(PULSEVAD_BUILD_WASAPI_EXAMPLE
 add_library(pulsevad STATIC
     src/frontend.cpp
     src/inference.cpp
+    src/model_format.cpp
     src/pulsevad.cpp
 )
 add_library(PulseVAD::pulsevad ALIAS pulsevad)

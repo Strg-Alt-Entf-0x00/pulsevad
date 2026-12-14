@@ -1,7 +1,5 @@
 #include "inference.hpp"
 
-#include "model_data.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -79,29 +77,29 @@ void depthwise(
 
 }  // namespace
 
-float infer_probability(const Features& features) {
+float infer_probability(const Features& features, const ModelData& model) {
     Workspace workspace;
 
-    pointwise(features, 64, 12, model::adapter_weights, model::adapter_bias,
+    pointwise(features, 64, 12, model.layers[0].weights, model.layers[0].biases,
               true, workspace.first);
-    depthwise(workspace.first, 12, 11, 5, 1, model::conv0_dw_weights,
+    depthwise(workspace.first, 12, 11, 5, 1, model.layers[1].weights,
               workspace.second);
-    pointwise(workspace.second, 12, 8, model::conv0_pw_weights,
-              model::conv0_pw_bias, true, workspace.first);
-    pointwise(workspace.first, 8, 8, model::block1_weights, model::block1_bias,
+    pointwise(workspace.second, 12, 8, model.layers[2].weights,
+              model.layers[2].biases, true, workspace.first);
+    pointwise(workspace.first, 8, 8, model.layers[3].weights, model.layers[3].biases,
               true, workspace.second);
-    pointwise(workspace.second, 8, 8, model::block2_weights, model::block2_bias,
+    pointwise(workspace.second, 8, 8, model.layers[4].weights, model.layers[4].biases,
               true, workspace.residual);
 
-    depthwise(workspace.residual, 8, 17, 8, 1, model::sub_a_dw_weights,
+    depthwise(workspace.residual, 8, 17, 8, 1, model.layers[5].weights,
               workspace.first);
-    pointwise(workspace.first, 8, 8, model::sub_a_pw_weights,
-              model::sub_a_pw_bias, true, workspace.second);
-    depthwise(workspace.second, 8, 17, 8, 1, model::sub_c_dw_weights,
+    pointwise(workspace.first, 8, 8, model.layers[6].weights,
+              model.layers[6].biases, true, workspace.second);
+    depthwise(workspace.second, 8, 17, 8, 1, model.layers[7].weights,
               workspace.first);
-    pointwise(workspace.first, 8, 8, model::sub_c_pw_weights,
-              model::sub_c_pw_bias, false, workspace.main_branch);
-    pointwise(workspace.residual, 8, 8, model::skip_weights, model::skip_bias,
+    pointwise(workspace.first, 8, 8, model.layers[8].weights,
+              model.layers[8].biases, false, workspace.main_branch);
+    pointwise(workspace.residual, 8, 8, model.layers[9].weights, model.layers[9].biases,
               false, workspace.second);
 
     for (std::size_t i = 0; i < 8 * frame_count; ++i) {
@@ -109,11 +107,11 @@ float infer_probability(const Features& features) {
             std::max(workspace.main_branch[i] + workspace.second[i], 0.0F);
     }
 
-    depthwise(workspace.first, 8, 29, 28, 2, model::conv4_dw_weights,
+    depthwise(workspace.first, 8, 29, 28, 2, model.layers[10].weights,
               workspace.second);
-    pointwise(workspace.second, 8, 8, model::conv4_pw_weights,
-              model::conv4_pw_bias, true, workspace.first);
-    pointwise(workspace.first, 8, 8, model::conv5_weights, model::conv5_bias,
+    pointwise(workspace.second, 8, 8, model.layers[11].weights,
+              model.layers[11].biases, true, workspace.first);
+    pointwise(workspace.first, 8, 8, model.layers[12].weights, model.layers[12].biases,
               true, workspace.second);
 
     std::array<float, 8> pooled{};
@@ -125,12 +123,12 @@ float infer_probability(const Features& features) {
         pooled[channel] = sum / static_cast<float>(frame_count);
     }
 
-    float non_speech_logit = model::classifier_bias[0];
-    float speech_logit = model::classifier_bias[1];
+    float non_speech_logit = model.layers[13].biases[0];
+    float speech_logit = model.layers[13].biases[1];
     for (std::size_t channel = 0; channel < pooled.size(); ++channel) {
-        non_speech_logit += pooled[channel] * model::classifier_weights[channel];
+        non_speech_logit += pooled[channel] * model.layers[13].weights[channel];
         speech_logit += pooled[channel] *
-                        model::classifier_weights[pooled.size() + channel];
+                        model.layers[13].weights[pooled.size() + channel];
     }
 
     const float logit_difference = speech_logit - non_speech_logit;

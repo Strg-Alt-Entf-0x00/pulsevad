@@ -2,6 +2,7 @@
 
 #include "frontend.hpp"
 #include "inference.hpp"
+#include "model.hpp"
 
 #include <cmath>
 #include <limits>
@@ -43,6 +44,11 @@ std::chrono::milliseconds saturating_add(
 
 }  // namespace
 
+Detector::Detector() : model_(detail::embedded_model()) {}
+
+Detector::Detector(const std::filesystem::path& model_file)
+    : model_(detail::load_model_file(model_file)) {}
+
 float Detector::probability(std::span<const float> mono_16khz_window) const {
     if (mono_16khz_window.size() != window_samples) {
         throw std::invalid_argument("PulseVAD requires exactly 3200 mono samples at 16 kHz");
@@ -50,8 +56,8 @@ float Detector::probability(std::span<const float> mono_16khz_window) const {
     validate_samples(mono_16khz_window);
 
     detail::Features features{};
-    detail::extract_features(mono_16khz_window.data(), features);
-    return detail::infer_probability(features);
+    detail::extract_features(mono_16khz_window.data(), features, *model_);
+    return detail::infer_probability(features, *model_);
 }
 
 SpeechSegmenter::SpeechSegmenter(Config config) : config_(config) {
@@ -91,6 +97,10 @@ bool SpeechSegmenter::is_speech() const noexcept {
 }
 
 StreamingDetector::StreamingDetector(Config config) : segmenter_(config) {}
+
+StreamingDetector::StreamingDetector(
+    const std::filesystem::path& model_file, Config config)
+    : detector_(model_file), segmenter_(config) {}
 
 void StreamingDetector::set_config(Config config) {
     segmenter_ = SpeechSegmenter(config);
