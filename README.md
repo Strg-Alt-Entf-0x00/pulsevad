@@ -79,12 +79,20 @@ The project can also be added to another CMake build:
 ```cmake
 add_subdirectory(path/to/pulsevad)
 target_link_libraries(app PRIVATE PulseVAD::pulsevad)
+# Link this target only if the application uses the conversion API.
+target_link_libraries(app PRIVATE PulseVAD::converter)
 ```
 
 For a standalone installation, `cmake --install <build-dir> --prefix <prefix>`
-installs the static library, public headers, and license notices. The complete
-project license and third-party MIT notice are installed under
-`share/licenses/PulseVAD`.
+installs the static libraries, public headers, CMake package, and license
+notices. The complete project license and third-party MIT notice are installed
+under `share/licenses/PulseVAD`. A consuming CMake project can use the
+installed targets:
+
+```cmake
+find_package(PulseVAD CONFIG REQUIRED)
+target_link_libraries(app PRIVATE PulseVAD::pulsevad PulseVAD::converter)
+```
 
 ## API example
 
@@ -125,12 +133,15 @@ The benchmark warms up for 20 windows and measures 500 generated 16 kHz
 two-tone windows. This is a local CPU microbenchmark, not an end-to-end audio
 or speech-quality result; performance varies by hardware and compiler.
 
-## Model files and reproducibility
+## Native model conversion and app integration
 
-The upstream checkpoint and Mel filterbank are conversion inputs, not runtime
-files. The C++ converter validates them and generates `src/model_data.hpp`,
-which compiles the model constants into the library. The runtime does not load
-model files.
+The host application can link the native converter and convert the pinned
+official `.pth` plus its non-pickled NumPy Mel filterbank directly to a small
+versioned `.pulsevad` model file. The C++ reader is restricted to the exact
+upstream checkpoint revision and a non-executing allowlist of PyTorch ZIP /
+pickle tensor metadata; it never invokes Python, imports PyTorch, or executes
+pickle instructions. Unknown checkpoint revisions and unsupported encodings
+fail explicitly.
 
 Run the downloader to fetch the pinned official PulseVAD artifacts:
 
@@ -138,21 +149,36 @@ Run the downloader to fetch the pinned official PulseVAD artifacts:
 tools-py\pulsevad_download_models_py.bat
 ```
 
-It downloads the pinned official GitHub release files and verifies them
-against SHA-256 values. Existing files with different contents are preserved
-unless `--force` is provided.
+It downloads the pinned upstream GitHub files and verifies them against
+SHA-256 values. Existing files with different contents are preserved unless
+`--force` is provided.
 
-To regenerate the C++ header, install NumPy and PyTorch in a development
-environment and run:
+The converter API is available from `<pulsevad/converter.hpp>` and installs as
+`PulseVAD::converter`. This is the runtime path used by an embedding app:
 
-```powershell
-python tools-py\pulsevad_models_converter\pulsevad_convert_models.py
+```cpp
+#include <pulsevad/converter.hpp>
+#include <pulsevad/pulsevad.hpp>
+#include <array>
+
+pulsevad::convert_official_model({
+    "pulsevad_2.1k.pth",
+    "mel_filterbank.npy",
+    "models/pulsevad.pulsevad",
+});
+
+pulsevad::Detector detector("models/pulsevad.pulsevad");
+std::array<float, pulsevad::window_samples> window{};
+const float score = detector.probability(window);
 ```
 
-The exporter validates tensor shapes, finite values, Mel-filterbank layout,
-and sparse-filter structure before writing. It records SHA-256 hashes in the
-generated header. No Python packages or model downloads are needed to build or
-run the C++ library.
+`Detector` and `StreamingDetector` can load this runtime model directly.
+Conversion validates the official source checksums, all 24 tensor names/shapes,
+finite values, the fixed model manifest, and the sparse Mel layout. It writes a
+checksummed runtime file and atomically publishes it without replacing an
+existing destination. This format is deliberately not GGUF: PulseVAD has its
+own small C++ inference runtime and does not depend on GGML.
+
 Maintainers can still use `pulsevad::convert_model` with a Safetensors export
 to regenerate the compile-time `src/model_data.hpp`. That build-time route is
 not needed by host apps; they should use `convert_official_model` and the

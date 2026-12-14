@@ -6,6 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 include(FetchContent)
 include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 option(PULSEVAD_BUILD_EXAMPLES "Build the standalone usage examples" ${PROJECT_IS_TOP_LEVEL})
 option(PULSEVAD_BUILD_WASAPI_EXAMPLE
@@ -36,6 +37,7 @@ endif()
 
 add_library(pulsevad-converter STATIC
     src/converter/converter.cpp
+    src/converter/runtime_model_converter.cpp
 )
 add_library(PulseVAD::converter ALIAS pulsevad-converter)
 set_target_properties(pulsevad-converter PROPERTIES EXPORT_NAME converter)
@@ -82,6 +84,29 @@ if(BUILD_TESTING)
             "${CMAKE_GENERATOR}"
             "${CMAKE_GENERATOR_PLATFORM}"
             "${CMAKE_GENERATOR_TOOLSET}")
+
+    set(PULSEVAD_PINNED_CHECKPOINT
+        "${CMAKE_CURRENT_SOURCE_DIR}/.models/py/pulsevad_2.1k.pth")
+    set(PULSEVAD_PINNED_FILTERBANK
+        "${CMAKE_CURRENT_SOURCE_DIR}/.models/py/mel_filterbank.npy")
+    if(EXISTS "${PULSEVAD_PINNED_CHECKPOINT}" AND EXISTS "${PULSEVAD_PINNED_FILTERBANK}")
+        add_executable(pulsevad-runtime-converter-tests tests/test_runtime_converter.cpp)
+        target_link_libraries(pulsevad-runtime-converter-tests PRIVATE PulseVAD::converter)
+        target_compile_features(pulsevad-runtime-converter-tests PRIVATE cxx_std_20)
+        if(MSVC)
+            target_compile_options(
+                pulsevad-runtime-converter-tests PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+        else()
+            target_compile_options(
+                pulsevad-runtime-converter-tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        endif()
+        add_test(
+            NAME pulsevad-official-runtime-conversion
+            COMMAND pulsevad-runtime-converter-tests
+                "${PULSEVAD_PINNED_CHECKPOINT}"
+                "${PULSEVAD_PINNED_FILTERBANK}"
+                "${CMAKE_CURRENT_BINARY_DIR}/pulsevad-test-model.pulsevad")
+    endif()
 
     add_executable(pulsevad-wav-tests
         tests/test_wav_reader.cpp
@@ -185,10 +210,31 @@ if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
         PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
 endif()
 
-install(TARGETS pulsevad
+install(TARGETS pulsevad pulsevad-converter
+    EXPORT PulseVADTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+configure_package_config_file(
+    cmake/PulseVADConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/PulseVADConfig.cmake"
+    INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/PulseVAD"
+)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/PulseVADConfigVersion.cmake"
+    VERSION "${PROJECT_VERSION}"
+    COMPATIBILITY SameMajorVersion
+)
+install(EXPORT PulseVADTargets
+    FILE PulseVADTargets.cmake
+    NAMESPACE PulseVAD::
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/PulseVAD"
+)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/PulseVADConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/PulseVADConfigVersion.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/PulseVAD"
 )
 install(DIRECTORY include/pulsevad
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
