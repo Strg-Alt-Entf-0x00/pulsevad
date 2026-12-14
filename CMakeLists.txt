@@ -152,7 +152,7 @@ if(BUILD_TESTING)
     endif()
 endif()
 
-add_executable(pulsevad-bench EXCLUDE_FROM_ALL benchmarks/bench_pulsevad.cpp)
+add_executable(pulsevad-bench EXCLUDE_FROM_ALL tools/bench_pulsevad.cpp)
 target_link_libraries(pulsevad-bench PRIVATE PulseVAD::pulsevad)
 if(MSVC)
     target_compile_options(pulsevad-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
