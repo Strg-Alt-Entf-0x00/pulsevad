@@ -15,7 +15,7 @@ if ($RunTarget -and [string]::IsNullOrWhiteSpace($Target)) {
 }
 
 $projectRoot = $PSScriptRoot
-$configurationName = $Configuration.ToLowerInvariant()
+$configurationName = $Configuration
 $buildName = if ($WithWasapi) { "wasapi-$configurationName" } else { $configurationName }
 $buildType = if ($WithWasapi) { "CPU_WASAPI" } else { "CPU" }
 $buildDirectory = Join-Path $projectRoot ".builds\$buildName"
