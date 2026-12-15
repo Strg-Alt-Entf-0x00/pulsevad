@@ -42,7 +42,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 `
   -Target pulsevad-bench -RunTarget
 ```
 
-To evaluate a local WAV file or directory:
+To evaluate a local WAV file or directory, replace the example path with a
+file or directory that exists on your machine:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 `

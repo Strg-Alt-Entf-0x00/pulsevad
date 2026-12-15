@@ -3,6 +3,7 @@
 This command-line example evaluates a WAV file or recursively scans a
 directory. It accepts PCM16 mono RIFF/WAVE at 16 kHz, infers full non-overlap
 200 ms windows, and reports CSV score summaries and latency.
+Replace the example path below with an existing WAV file on your machine.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 `
