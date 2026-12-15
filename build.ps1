@@ -16,9 +16,9 @@ if ($RunTarget -and [string]::IsNullOrWhiteSpace($Target)) {
 
 $projectRoot = $PSScriptRoot
 $configurationName = $Configuration
-$buildName = if ($WithWasapi) { "wasapi-$configurationName" } else { $configurationName }
 $buildType = if ($WithWasapi) { "CPU_WASAPI" } else { "CPU" }
-$buildDirectory = Join-Path $projectRoot ".builds\$buildName"
+$buildProfile = if ($WithWasapi) { 'WASAPI' } else { 'CPU' }
+$buildDirectory = Join-Path (Join-Path $projectRoot '.builds') (Join-Path $buildProfile $configurationName)
 $logsDirectory = Join-Path $projectRoot ".logs"
 New-Item -ItemType Directory -Force $buildDirectory, $logsDirectory | Out-Null
 
@@ -71,7 +71,7 @@ function Repair-StaleCMakeCache {
     $cachedSource = if ($sourceEntry) { $sourceEntry -replace '^CMAKE_HOME_DIRECTORY:INTERNAL=', '' } else { '' }
     $cachedBuild = if ($buildEntry) { $buildEntry -replace '^CMAKE_CACHEFILE_DIR:INTERNAL=', '' } else { '' }
     if (($cachedSource -and [System.IO.Path]::GetFullPath($cachedSource).TrimEnd([char[]]@('\', '/')) -ne $sourcePath) -or
-        ($cachedBuild -and [System.IO.Path]::GetFullPath($cachedBuild).TrimEnd([char[]]@('\', '/')) -ne $buildPath)) {
+        ($cachedBuild -and [System.IO.Path]::GetFullPath($cachedBuild).TrimEnd([char[]]@('\', '/')) -cne $buildPath)) {
         Write-BuildLog -Message "Stale CMake cache detected; recreating generated build directory '$buildPath'." -Level "WARN " -Stage $Stage
         Remove-Item -LiteralPath $buildPath -Recurse -Force -ErrorAction Stop
     }
