@@ -260,9 +260,9 @@ compiler.
 ## Native model conversion and app integration
 
 The host application can link the native converter and convert the pinned
-official `.pth` plus its non-pickled NumPy Mel filterbank directly to a small
-versioned `.pulsevad` model file. The C++ reader is restricted to the exact
-upstream checkpoint revision and a non-executing allowlist of PyTorch ZIP /
+official model checkpoint plus its non-pickled NumPy Mel filterbank directly
+to a small versioned PulseVAD runtime-model file. The C++ reader is restricted
+to the exact upstream checkpoint revision and a non-executing allowlist of PyTorch ZIP /
 pickle tensor metadata; it never invokes Python, imports PyTorch, or executes
 pickle instructions. Unknown checkpoint revisions and unsupported encodings
 fail explicitly.
@@ -306,7 +306,7 @@ own small C++ inference runtime and does not depend on GGML.
 Maintainers can still use `pulsevad::convert_model` with a Safetensors export
 to regenerate the compile-time `src/model_data.hpp`. That build-time route is
 not needed by host apps; they should use `convert_official_model` and the
-loadable `.pulsevad` file. No Python or PyTorch package is needed to build,
+loadable runtime-model file. No Python or PyTorch package is needed to build,
 convert, or run the native app path.
 
 When local WAV fixtures are present at configure time, CTest registers an
