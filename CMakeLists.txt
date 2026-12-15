@@ -160,6 +160,23 @@ else()
     target_compile_options(pulsevad-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
+add_executable(pulsevad-corpus-bench EXCLUDE_FROM_ALL
+    tools/bench_pulsevad_corpus.cpp
+    examples/pulsevad_wav_inference/wav_reader.cpp
+)
+target_link_libraries(pulsevad-corpus-bench PRIVATE PulseVAD::pulsevad)
+target_include_directories(
+    pulsevad-corpus-bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/examples/pulsevad_wav_inference)
+target_compile_features(pulsevad-corpus-bench PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(
+        pulsevad-corpus-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+else()
+    target_compile_options(
+        pulsevad-corpus-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
 if(PULSEVAD_BUILD_EXAMPLES)
     add_executable(pulsevad-basic examples/pulsevad_basic/main.cpp)
     target_link_libraries(pulsevad-basic PRIVATE PulseVAD::pulsevad)
