@@ -18,6 +18,10 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#include <process.h>
+#endif
+
 namespace {
 
 struct TensorFixture {
@@ -193,12 +197,8 @@ std::string shell_command(std::string command) {
 }
 
 void compile_generated_header(const std::filesystem::path& output_directory,
-                             const std::string& cmake, const std::string& generator,
-                             const std::string& platform, const std::string& toolset) {
+                             const std::string& compiler) {
     const std::filesystem::path source = output_directory / "compile_generated.cpp";
-    const std::filesystem::path project = output_directory / "compile-project";
-    const std::filesystem::path build = project / "build";
-    std::filesystem::create_directories(project);
     {
         std::ofstream code(source);
         code << "#include \"model_data.hpp\"\n"
@@ -209,37 +209,55 @@ void compile_generated_header(const std::filesystem::path& output_directory,
              << "int main() { return pulsevad::detail::model::mel_bins[0].count == 8 ? 0 : 1; }\n";
         if (!code) throw std::runtime_error("failed writing generated-header compile test");
     }
-    {
-        std::ofstream cmake_lists(project / "CMakeLists.txt");
-        cmake_lists << "cmake_minimum_required(VERSION 3.21)\n"
-                    << "project(PulseVADGeneratedHeaderCheck LANGUAGES CXX)\n"
-                    << "add_library(generated-header-check OBJECT \""
-                    << source.generic_string() << "\")\n"
-                    << "target_compile_features(generated-header-check PRIVATE cxx_std_20)\n";
-        if (!cmake_lists) throw std::runtime_error("failed writing generated-header CMake test");
+#ifdef _WIN32
+    char* include_value = nullptr;
+    size_t include_length = 0;
+    const errno_t include_result =
+        _dupenv_s(&include_value, &include_length, "INCLUDE");
+    if (include_value != nullptr) {
+        std::free(include_value);
     }
-    std::string configure = quote_argument(cmake) + " -S " +
-        quote_argument(project.string()) + " -B " + quote_argument(build.string()) +
-        " -G " + quote_argument(generator);
-    if (!platform.empty()) configure += " -A " + quote_argument(platform);
-    if (!toolset.empty()) configure += " -T " + quote_argument(toolset);
-    configure = shell_command(std::move(configure));
-    if (std::system(configure.c_str()) != 0) {
-        throw std::runtime_error("could not configure generated-header compile test");
+    if (include_result != 0 || include_length == 0) {
+        std::cout << "Generated-header compile check skipped without a developer compiler environment.\n";
+        return;
     }
-    const std::string compile = shell_command(
-        quote_argument(cmake) + " --build " + quote_argument(build.string()) +
-        " --config Release --target generated-header-check");
+    const std::filesystem::path executable = output_directory / "generated-header-check.exe";
+    const std::string include_arg = "/I" + output_directory.string();
+    const std::string output_arg = "/Fe:" + executable.string();
+    const std::string source_arg = source.string();
+    const char* arguments[] = {
+        "cl",
+        "/nologo",
+        "/std:c++20",
+        "/EHsc",
+        include_arg.c_str(),
+        source_arg.c_str(),
+        output_arg.c_str(),
+        nullptr,
+    };
+    const intptr_t result = _spawnv(_P_WAIT, compiler.c_str(), arguments);
+    if (result != 0) {
+        throw std::runtime_error("generated model_data.hpp did not compile");
+    }
+#else
+    const std::filesystem::path executable = output_directory / "generated-header-check";
+    const std::string compile =
+        quote_argument(compiler) +
+        " -std=c++20 " +
+        "-I " + quote_argument(output_directory.string()) + " " +
+        quote_argument(source.string()) +
+        " -o " + quote_argument(executable.string());
     if (std::system(compile.c_str()) != 0) {
         throw std::runtime_error("generated model_data.hpp did not compile");
     }
+#endif
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     try {
-        require(argc == 6, "expected output directory and CMake generator settings");
+        require(argc == 7, "expected output directory and C++ compiler");
         const std::filesystem::path root(argv[1]);
         std::filesystem::remove_all(root);
         std::filesystem::create_directories(root);
@@ -274,7 +292,7 @@ int main(int argc, char** argv) {
         const std::string preserved_contents(
             (std::istreambuf_iterator<char>(preserved)), std::istreambuf_iterator<char>());
         require(preserved_contents == contents, "existing generated header was modified");
-        compile_generated_header(header.parent_path(), argv[2], argv[3], argv[4], argv[5]);
+        compile_generated_header(header.parent_path(), argv[6]);
 
         const std::array<std::pair<std::string_view, std::array<bool, 6>>, 6> invalid_cases{{
             {"extra tensor", {true, false, false, false, false, false}},

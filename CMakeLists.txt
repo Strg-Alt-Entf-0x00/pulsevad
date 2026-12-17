@@ -56,6 +56,15 @@ else()
     target_compile_options(pulsevad-converter PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
+add_executable(pulsevad-convert tools/pulsevad-convert.cpp)
+target_link_libraries(pulsevad-convert PRIVATE PulseVAD::converter)
+target_compile_features(pulsevad-convert PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(pulsevad-convert PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+else()
+    target_compile_options(pulsevad-convert PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
 if(BUILD_TESTING)
     add_executable(pulsevad-tests tests/test_pulsevad.cpp)
     target_link_libraries(pulsevad-tests PRIVATE PulseVAD::pulsevad)
@@ -83,7 +92,8 @@ if(BUILD_TESTING)
             "${CMAKE_COMMAND}"
             "${CMAKE_GENERATOR}"
             "${CMAKE_GENERATOR_PLATFORM}"
-            "${CMAKE_GENERATOR_TOOLSET}")
+            "${CMAKE_GENERATOR_TOOLSET}"
+            "${CMAKE_CXX_COMPILER}")
 
     set(PULSEVAD_PINNED_CHECKPOINT
         "${CMAKE_CURRENT_SOURCE_DIR}/.models/py/pulsevad_2.1k.pth")
@@ -152,29 +162,35 @@ if(BUILD_TESTING)
     endif()
 endif()
 
-add_executable(pulsevad-bench EXCLUDE_FROM_ALL tools/bench_pulsevad.cpp)
-target_link_libraries(pulsevad-bench PRIVATE PulseVAD::pulsevad)
-if(MSVC)
-    target_compile_options(pulsevad-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
-else()
-    target_compile_options(pulsevad-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
-endif()
+option(PULSEVAD_BUILD_BENCHMARK_TOOLS
+    "Build developer-only hidden PulseVAD benchmark tools" OFF)
 
-add_executable(pulsevad-corpus-bench EXCLUDE_FROM_ALL
-    tools/bench_pulsevad_corpus.cpp
-    examples/pulsevad_wav_inference/wav_reader.cpp
-)
-target_link_libraries(pulsevad-corpus-bench PRIVATE PulseVAD::pulsevad)
-target_include_directories(
-    pulsevad-corpus-bench PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/examples/pulsevad_wav_inference)
-target_compile_features(pulsevad-corpus-bench PRIVATE cxx_std_20)
-if(MSVC)
-    target_compile_options(
-        pulsevad-corpus-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
-else()
-    target_compile_options(
-        pulsevad-corpus-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(PULSEVAD_BUILD_BENCHMARK_TOOLS)
+    add_executable(pulsevad-bench EXCLUDE_FROM_ALL
+        .tools-cpp/bench_pulsevad.cpp)
+    target_link_libraries(pulsevad-bench PRIVATE PulseVAD::pulsevad)
+    if(MSVC)
+        target_compile_options(pulsevad-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+    else()
+        target_compile_options(pulsevad-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+
+    add_executable(pulsevad-corpus-bench EXCLUDE_FROM_ALL
+        .tools-cpp/bench_pulsevad_corpus.cpp
+        examples/pulsevad_wav_inference/wav_reader.cpp
+    )
+    target_link_libraries(pulsevad-corpus-bench PRIVATE PulseVAD::pulsevad)
+    target_include_directories(
+        pulsevad-corpus-bench PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/examples/pulsevad_wav_inference)
+    target_compile_features(pulsevad-corpus-bench PRIVATE cxx_std_20)
+    if(MSVC)
+        target_compile_options(
+            pulsevad-corpus-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+    else()
+        target_compile_options(
+            pulsevad-corpus-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
 endif()
 
 if(PULSEVAD_BUILD_EXAMPLES)
@@ -227,7 +243,7 @@ if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
         PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
 endif()
 
-install(TARGETS pulsevad pulsevad-converter
+install(TARGETS pulsevad pulsevad-converter pulsevad-convert
     EXPORT PulseVADTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

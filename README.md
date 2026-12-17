@@ -1,5 +1,10 @@
 # PulseVAD C++
 
+[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/pulsevad)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
+[![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
+[![Status](https://img.shields.io/badge/status-release--ready-brightgreen.svg)]()
+
 Portable C++20 inference and windowed streaming adapter for the PulseVAD 2.1k
 model. The runtime has no Python, ONNX Runtime, GGML, ESP-IDF, or network
 dependency.
@@ -35,20 +40,13 @@ Use `-Configuration Debug` for a Debug build. Build and test logs are recorded
 automatically. The cross-platform CI workflow builds and tests on Windows,
 Linux, and macOS.
 
-To run the single-window benchmark:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 `
-  -Target pulsevad-bench -RunTarget
-```
-
 To evaluate a local WAV file or directory, replace the example path with a
 file or directory that exists on your machine:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 `
   -Target pulsevad-wav-inference -RunTarget `
-  -TargetArguments C:\Audio\sample.wav
+  -TargetArguments path\to\sample.wav
 ```
 
 The WAV tool accepts PCM16 mono RIFF/WAVE at 16 kHz, processes complete
@@ -308,6 +306,13 @@ to regenerate the compile-time `src/model_data.hpp`. That build-time route is
 not needed by host apps; they should use `convert_official_model` and the
 loadable runtime-model file. No Python or PyTorch package is needed to build,
 convert, or run the native app path.
+
+The installed native converter CLI supports both conversion routes:
+
+```powershell
+pulsevad-convert official pulsevad_2.1k.pth mel_filterbank.npy pulsevad.pulsevad
+pulsevad-convert header model.safetensors mel_filterbank.npy model_data.hpp
+```
 
 When local WAV fixtures are present at configure time, CTest registers an
 additional fixture test. It checks WAV decoding, arbitrary streaming chunk
