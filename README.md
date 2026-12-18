@@ -3,19 +3,11 @@
 [![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/pulsevad)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
-[![Status](https://img.shields.io/badge/status-release--ready-brightgreen.svg)]()
+[![CI](https://github.com/Strg-Alt-Entf-0x00/pulsevad/actions/workflows/ci.yml/badge.svg)](https://github.com/Strg-Alt-Entf-0x00/pulsevad/actions/workflows/ci.yml)
 
 Portable C++20 inference and windowed streaming adapter for the PulseVAD 2.1k
 model. The runtime has no Python, ONNX Runtime, GGML, ESP-IDF, or network
 dependency.
-
-## Status
-
-PulseVAD C++ is a release-ready, portable C++20 inference library for the
-PulseVAD 2.1k model. It provides native windowed inference, streaming
-segmentation, and optional runtime-model conversion without a Python or
-machine-learning runtime dependency. Reproducible performance and corpus
-benchmark results are recorded below.
 
 PulseVAD expects mono 16 kHz audio and analyzes one 3,200-sample (200 ms)
 window at a time. The streaming adapter accepts arbitrary sample chunk sizes
@@ -30,7 +22,8 @@ Requirements:
 - A C++20 compiler.
 - Visual Studio C++ tools for the Windows PowerShell build script.
 
-On Windows, configure, build, and run the test suite with:
+On Windows, configure, build, test, install, validate the installed CMake
+package with a separate consumer, and create a ZIP package with:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Release
@@ -38,7 +31,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Release
 
 Use `-Configuration Debug` for a Debug build. Build and test logs are recorded
 automatically. The cross-platform CI workflow builds and tests on Windows,
-Linux, and macOS.
+Linux, and macOS. Target-specific development builds do not run the release
+install and packaging steps.
 
 To evaluate a local WAV file or directory, replace the example path with a
 file or directory that exists on your machine:

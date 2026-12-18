@@ -15,3 +15,5 @@ All notable changes to PulseVAD C++ are documented here.
 - Added a repeatable, pinned AVA-Speech corpus comparison between native C++
   and the official Python implementation, including per-window score export,
   parity metrics, CPU latency, and annotated speech-quality metrics.
+- Added CPack ZIP output and an installed-package consumer test to the
+  canonical full build.

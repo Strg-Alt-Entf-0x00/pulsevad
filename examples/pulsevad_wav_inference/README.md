@@ -10,7 +10,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 `
   -Target pulsevad-wav-inference -RunTarget
 powershell -ExecutionPolicy Bypass -File build.ps1 `
   -Target pulsevad-wav-inference -RunTarget `
-  -TargetArguments C:\Audio\sample.wav
+  -TargetArguments .\sample.wav
 ```
 
 Without an explicit input path, it scans local evaluation fixtures when

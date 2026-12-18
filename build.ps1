@@ -19,8 +19,9 @@ $configurationName = $Configuration
 $buildType = if ($WithWasapi) { "CPU_WASAPI" } else { "CPU" }
 $buildProfile = if ($WithWasapi) { 'WASAPI' } else { 'CPU' }
 $buildDirectory = Join-Path (Join-Path $projectRoot '.builds') (Join-Path $buildProfile $configurationName)
+$installDirectory = Join-Path (Join-Path $projectRoot '.dist') (Join-Path $buildProfile $configurationName)
 $logsDirectory = Join-Path $projectRoot ".logs"
-New-Item -ItemType Directory -Force $buildDirectory, $logsDirectory | Out-Null
+New-Item -ItemType Directory -Force $buildDirectory, $installDirectory, $logsDirectory | Out-Null
 
 $timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
 $masterLog = Join-Path $logsDirectory "${timestamp}_build.log"
@@ -91,7 +92,8 @@ $configureArguments = @(
     "-B", $buildDirectory,
     "-DCMAKE_BUILD_TYPE=$Configuration",
     "-DBUILD_TESTING=ON",
-    "-DPULSEVAD_BUILD_WASAPI_EXAMPLE=$enableWasapi"
+    "-DPULSEVAD_BUILD_WASAPI_EXAMPLE=$enableWasapi",
+    "-DCMAKE_INSTALL_PREFIX=$installDirectory"
 )
 
 Write-Output "Configuring $Configuration build..."
@@ -129,6 +131,49 @@ if (-not $Target) {
         throw "CTest failed; see $testLog"
     }
     Write-BuildLog -Message "CTest completed successfully [exit=0]" -Level "SUCCESS" -Stage "test"
+
+    $script:BuildStage = "install"
+    $installLog = Join-Path $logsDirectory "${timestamp}_install_$buildType.log"
+    Write-BuildLog -Message "Installing package; detailed output: $installLog" -Stage "install"
+    & cmake --install $buildDirectory --config $Configuration --prefix $installDirectory *> $installLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content $installLog -Tail 100
+        throw "Installation failed; see $installLog"
+    }
+
+    $consumerDirectory = Join-Path $buildDirectory 'package-consumer'
+    $consumerConfigureLog = Join-Path $logsDirectory "${timestamp}_package-consumer-configure_$buildType.log"
+    $consumerBuildLog = Join-Path $logsDirectory "${timestamp}_package-consumer-build_$buildType.log"
+    $consumerTestLog = Join-Path $logsDirectory "${timestamp}_package-consumer-test_$buildType.log"
+    $script:BuildStage = "package-test"
+    Write-BuildLog -Message "Configuring installed-package consumer; detailed output: $consumerConfigureLog" -Stage "package-test"
+    & cmake -S (Join-Path $projectRoot 'tests\package-consumer') -B $consumerDirectory "-DCMAKE_PREFIX_PATH=$installDirectory" *> $consumerConfigureLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content $consumerConfigureLog -Tail 100
+        throw "Installed-package consumer configuration failed; see $consumerConfigureLog"
+    }
+    Write-BuildLog -Message "Building installed-package consumer; detailed output: $consumerBuildLog" -Stage "package-test"
+    & cmake --build $consumerDirectory --config $Configuration --parallel *> $consumerBuildLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content $consumerBuildLog -Tail 100
+        throw "Installed-package consumer build failed; see $consumerBuildLog"
+    }
+    Write-BuildLog -Message "Running installed-package consumer; detailed output: $consumerTestLog" -Stage "package-test"
+    & ctest --test-dir $consumerDirectory -C $Configuration --output-on-failure *> $consumerTestLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content $consumerTestLog -Tail 100
+        throw "Installed-package consumer test failed; see $consumerTestLog"
+    }
+
+    $script:BuildStage = "package"
+    $packageLog = Join-Path $logsDirectory "${timestamp}_package_$buildType.log"
+    Write-BuildLog -Message "Creating ZIP package; detailed output: $packageLog" -Stage "package"
+    & cpack --config (Join-Path $buildDirectory 'CPackConfig.cmake') -G ZIP -C $Configuration -B $installDirectory *> $packageLog
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content $packageLog -Tail 100
+        throw "Package creation failed; see $packageLog"
+    }
+    Write-BuildLog -Message "Installed package and ZIP archive created in $installDirectory" -Level "SUCCESS" -Stage "package"
 }
 
 if ($RunTarget) {
