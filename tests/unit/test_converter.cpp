@@ -169,32 +169,17 @@ bool conversion_fails(const pulsevad::ModelConversionOptions& options) {
     }
 }
 
+#ifndef _WIN32
 std::string quote_argument(const std::string& argument) {
-#ifdef _WIN32
-    std::string quoted = "\"";
-    for (const char c : argument) {
-        if (c == '"') quoted += '\\';
-        quoted += c;
-    }
-    quoted += '"';
-#else
     std::string quoted = "'";
     for (const char c : argument) {
         if (c == '\'') quoted += "'\\''";
         else quoted += c;
     }
     quoted += '\'';
-#endif
     return quoted;
 }
-
-std::string shell_command(std::string command) {
-#ifdef _WIN32
-    return "\"" + command + "\"";
-#else
-    return command;
 #endif
-}
 
 void compile_generated_header(const std::filesystem::path& output_directory,
                              const std::string& compiler) {
