@@ -55,18 +55,18 @@ includes a small reader for evaluation and is not part of the core API.
 Examples are enabled for a top-level build and can be disabled when embedding
 the library with `-DPULSEVAD_BUILD_EXAMPLES=OFF`.
 
-The optional [WASAPI microphone example](examples/pulsevad_wasapi_microphone/README.md)
+The optional [WASAPI microphone manual test](tests/manual/wasapi_microphone/README.md)
 requires Windows and MSVC. It fetches its pinned dependency only when enabled:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 `
-  -WithWasapi -Target pulsevad-wasapi-microphone -RunTarget
+  -WithWasapiManualTest -Target pulsevad-manual-wasapi-microphone -RunTarget
 ```
 
 The pinned dependency commit uses the PolyForm Noncommercial License 1.0.0;
 its full terms and required copyright notice are included in this repository's
-`LICENSE` and `THIRD_PARTY_NOTICES.md`. The optional microphone example is not
-part of the installed PulseVAD library.
+`LICENSE` and `THIRD_PARTY_NOTICES.md`. The manual test is opt-in and is not
+registered with CTest, installed, or included in release packages.
 
 The project can also be added to another CMake build:
 
@@ -215,21 +215,23 @@ these values as a reproducible corpus benchmark, not a population-wide quality
 estimate. Validate against target recordings when deploying in a different
 audio domain.
 
-To reproduce the corpus comparison on Windows, install the optional Python
-benchmark dependencies and run the tool. It downloads the pinned corpus split,
-builds the native benchmark target in Release mode, and writes a
-machine-readable report. The default run evaluates all published AVA-Speech
-train and test clips (about 4.3 GiB); pass `--split test` for the 10-minute
-test-only run. Add `--window-details` to also save aligned per-window labels,
-scores, and C++/Python score differences for follow-up error analysis:
+## Native benchmark
+
+The public benchmark target is optional, excluded from normal builds, and not
+included in release packages. It uses synthetic 16 kHz audio by default and
+requires the converted PulseVAD runtime model. To build and run it on Windows:
 
 ```powershell
-python -m pip install "pulsevad[torch]==0.1.3" huggingface_hub soundfile scikit-learn
-python tools-py\pulsevad_benchmark.py --window-details
+.\build.ps1 -Benchmarks -Target pulsevad-benchmark
+.\.builds\CPU\Release\benchmarks\Release\pulsevad-benchmark.exe `
+  --model D:/path/to/pulsevad.pulsevad `
+  --repeats 500
 ```
 
-The benchmark is optional and adds no Python or machine-learning dependency to
-the PulseVAD C++ runtime.
+`--corpus-dir` is optional and accepts a directory of externally supplied
+16 kHz mono PCM16 WAV files; files are processed recursively. No corpus is
+downloaded and Python is not needed. Keep corpora and generated reports outside
+the source tree.
 
 ### Historical synthetic single-window benchmark
 

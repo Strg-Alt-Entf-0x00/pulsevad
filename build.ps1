@@ -4,7 +4,9 @@ param(
     [string]$Target,
     [switch]$RunTarget,
     [string[]]$TargetArguments = @(),
-    [switch]$WithWasapi
+    [Alias('WithWasapi')]
+    [switch]$WithWasapiManualTest,
+    [switch]$Benchmarks
 )
 
 $ErrorActionPreference = "Continue"
@@ -16,8 +18,8 @@ if ($RunTarget -and [string]::IsNullOrWhiteSpace($Target)) {
 
 $projectRoot = $PSScriptRoot
 $configurationName = $Configuration
-$buildType = if ($WithWasapi) { "CPU_WASAPI" } else { "CPU" }
-$buildProfile = if ($WithWasapi) { 'WASAPI' } else { 'CPU' }
+$buildType = if ($WithWasapiManualTest) { "CPU_WASAPI" } else { "CPU" }
+$buildProfile = if ($WithWasapiManualTest) { 'WASAPI' } else { 'CPU' }
 $buildDirectory = Join-Path (Join-Path $projectRoot '.builds') (Join-Path $buildProfile $configurationName)
 $installDirectory = Join-Path (Join-Path $projectRoot '.dist') (Join-Path $buildProfile $configurationName)
 $logsDirectory = Join-Path $projectRoot ".logs"
@@ -78,7 +80,7 @@ function Repair-StaleCMakeCache {
     }
 }
 
-Write-BuildLog -Message "PulseVAD build started; configuration=$Configuration; wasapi=$WithWasapi; log=$masterLog" -Level "START" -Stage "build"
+Write-BuildLog -Message "PulseVAD build started; configuration=$Configuration; wasapi_manual_test=$WithWasapiManualTest; log=$masterLog" -Level "START" -Stage "build"
 trap {
     Write-BuildLog -Message $_.Exception.Message -Level "ERROR" -Stage $script:BuildStage
     Write-BuildLog -Message "Build finished with failure [exit=1]" -Level "FAILED" -Stage "build"
@@ -86,13 +88,15 @@ trap {
     exit 1
 }
 
-$enableWasapi = if ($WithWasapi) { "ON" } else { "OFF" }
+$enableWasapi = if ($WithWasapiManualTest) { "ON" } else { "OFF" }
+$enableBenchmarks = if ($Benchmarks) { "ON" } else { "OFF" }
 $configureArguments = @(
     "-S", $projectRoot,
     "-B", $buildDirectory,
     "-DCMAKE_BUILD_TYPE=$Configuration",
     "-DBUILD_TESTING=ON",
-    "-DPULSEVAD_BUILD_WASAPI_EXAMPLE=$enableWasapi",
+    "-DPULSEVAD_BUILD_WASAPI_MANUAL_TEST=$enableWasapi",
+    "-DPULSEVAD_BUILD_BENCHMARKS=$enableBenchmarks",
     "-DCMAKE_INSTALL_PREFIX=$installDirectory"
 )
 

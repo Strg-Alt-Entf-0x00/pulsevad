@@ -1,3 +1,4 @@
+// Interactive Windows-only microphone capture and inference check.
 #include <pulsevad/pulsevad.hpp>
 
 #include <wasapi/device.h>

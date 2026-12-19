@@ -9,8 +9,8 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 option(PULSEVAD_BUILD_EXAMPLES "Build the standalone usage examples" ${PROJECT_IS_TOP_LEVEL})
-option(PULSEVAD_BUILD_WASAPI_EXAMPLE
-    "Build the optional WASAPI microphone example from its pinned Git repository" OFF)
+option(PULSEVAD_BUILD_WASAPI_MANUAL_TEST
+    "Build the optional Windows WASAPI microphone manual test" OFF)
 
 add_library(pulsevad STATIC
     src/frontend.cpp
@@ -65,39 +65,11 @@ else()
     target_compile_options(pulsevad-convert PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-if(BUILD_TESTING)
-    add_subdirectory(tests)
-endif()
+option(PULSEVAD_BUILD_BENCHMARKS
+    "Build optional public PulseVAD benchmarks" OFF)
 
-option(PULSEVAD_BUILD_BENCHMARK_TOOLS
-    "Build developer-only hidden PulseVAD benchmark tools" OFF)
-
-if(PULSEVAD_BUILD_BENCHMARK_TOOLS)
-    add_executable(pulsevad-bench EXCLUDE_FROM_ALL
-        .tools-cpp/bench_pulsevad.cpp)
-    target_link_libraries(pulsevad-bench PRIVATE PulseVAD::pulsevad)
-    if(MSVC)
-        target_compile_options(pulsevad-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
-    else()
-        target_compile_options(pulsevad-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
-    endif()
-
-    add_executable(pulsevad-corpus-bench EXCLUDE_FROM_ALL
-        .tools-cpp/bench_pulsevad_corpus.cpp
-        examples/pulsevad_wav_inference/wav_reader.cpp
-    )
-    target_link_libraries(pulsevad-corpus-bench PRIVATE PulseVAD::pulsevad)
-    target_include_directories(
-        pulsevad-corpus-bench PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples/pulsevad_wav_inference)
-    target_compile_features(pulsevad-corpus-bench PRIVATE cxx_std_20)
-    if(MSVC)
-        target_compile_options(
-            pulsevad-corpus-bench PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
-    else()
-        target_compile_options(
-            pulsevad-corpus-bench PRIVATE -Wall -Wextra -Wpedantic -Werror)
-    endif()
+if(PULSEVAD_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 
 if(PULSEVAD_BUILD_EXAMPLES)
@@ -123,12 +95,9 @@ if(PULSEVAD_BUILD_EXAMPLES)
     endif()
 endif()
 
-if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
-    if(NOT PULSEVAD_BUILD_EXAMPLES)
-        message(FATAL_ERROR "The WASAPI microphone example requires PULSEVAD_BUILD_EXAMPLES=ON")
-    endif()
+if(PULSEVAD_BUILD_WASAPI_MANUAL_TEST)
     if(NOT WIN32 OR NOT MSVC)
-        message(FATAL_ERROR "The WASAPI microphone example requires Windows and MSVC")
+        message(FATAL_ERROR "The WASAPI microphone manual test requires Windows and MSVC")
     endif()
 
     set(WASAPI_BUILD_EXAMPLES OFF CACHE BOOL "Disable WASAPI examples" FORCE)
@@ -138,16 +107,11 @@ if(PULSEVAD_BUILD_WASAPI_EXAMPLE)
         GIT_TAG 50f675939e973794827d321d7cac36355be1b010
     )
     FetchContent_MakeAvailable(wasapi)
+    set_property(DIRECTORY "${wasapi_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+endif()
 
-    add_executable(
-        pulsevad-wasapi-microphone
-        examples/pulsevad_wasapi_microphone/main.cpp)
-    target_link_libraries(
-        pulsevad-wasapi-microphone
-        PRIVATE PulseVAD::pulsevad wasapi)
-    target_compile_options(
-        pulsevad-wasapi-microphone
-        PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+if(BUILD_TESTING OR PULSEVAD_BUILD_WASAPI_MANUAL_TEST)
+    add_subdirectory(tests)
 endif()
 
 install(TARGETS pulsevad pulsevad-converter pulsevad-convert

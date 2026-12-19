@@ -4,6 +4,10 @@ All notable changes to PulseVAD C++ are documented here.
 
 ## Unreleased
 
+- Added an optional public `benchmarks/` target with synthetic inference timing
+  and an explicit external corpus-directory interface.
+- Move the Windows live-microphone check from public examples to an opt-in
+  manual-test target that is not installed or included in release packages.
 - Standardized local model, build, and log storage without changing the public
   runtime API.
 - Added a timestamped Windows build, test, and example runner.

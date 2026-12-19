@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.20)
+
+add_executable(pulsevad-benchmark EXCLUDE_FROM_ALL benchmark_pulsevad.cpp)
+target_link_libraries(pulsevad-benchmark PRIVATE PulseVAD::pulsevad)
+target_compile_features(pulsevad-benchmark PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(pulsevad-benchmark PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8)
+else()
+    target_compile_options(pulsevad-benchmark PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
