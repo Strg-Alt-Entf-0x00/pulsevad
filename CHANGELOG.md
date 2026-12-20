@@ -4,6 +4,11 @@ All notable changes to PulseVAD C++ are documented here.
 
 ## Unreleased
 
+- Added raw synthetic timing samples and JSON benchmark reports with model
+  load, warm-up, corpus, and build-provenance measurements.
+- The benchmark runner records model and corpus hashes plus available machine
+  metadata; corrected real-time-factor calculation and deterministic corpus
+  ordering.
 - Added an optional public `benchmarks/` target with synthetic inference timing
   and an explicit external corpus-directory interface.
 - Move the Windows live-microphone check from public examples to an opt-in

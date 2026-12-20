@@ -222,16 +222,16 @@ included in release packages. It uses synthetic 16 kHz audio by default and
 requires the converted PulseVAD runtime model. To build and run it on Windows:
 
 ```powershell
-.\build.ps1 -Benchmarks -Target pulsevad-benchmark
-.\.builds\CPU\Release\benchmarks\Release\pulsevad-benchmark.exe `
-  --model D:/path/to/pulsevad.pulsevad `
-  --repeats 500
+.\build.ps1 -Benchmarks
+.\benchmarks\run_benchmark.ps1 `
+  -ModelPath "<path-to-pulsevad-model.pulsevad>" `
+  -Repeats 500 -Warmups 20
 ```
 
-`--corpus-dir` is optional and accepts a directory of externally supplied
+`-CorpusDirectory` is optional and accepts a directory of externally supplied
 16 kHz mono PCM16 WAV files; files are processed recursively. No corpus is
-downloaded and Python is not needed. Keep corpora and generated reports outside
-the source tree.
+downloaded and Python is not needed. The runner records the model SHA-256,
+corpus manifest hash, and available machine metadata.
 
 ### Historical synthetic single-window benchmark
 
