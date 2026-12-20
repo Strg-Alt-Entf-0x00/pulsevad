@@ -11,7 +11,7 @@ All notable changes to PulseVAD C++ are documented here.
 - Standardized local model, build, and log storage without changing the public
   runtime API.
 - Added a timestamped Windows build, test, and example runner.
-- Pinned the optional WASAPI dependency to a commit.
+- Track the optional WASAPI dependency from the organization's `main` branch.
 - Added the PolyForm Noncommercial license for original project code and
   retained upstream model licensing notices.
 - Added a dated single-window benchmark reference and corrected the CI test
