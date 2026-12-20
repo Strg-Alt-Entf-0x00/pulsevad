@@ -1,9 +1,9 @@
 # PulseVAD C++
 
 [![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/Strg-Alt-Entf-0x00/pulsevad)
-[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![CI](https://github.com/Strg-Alt-Entf-0x00/pulsevad/actions/workflows/ci.yml/badge.svg)](https://github.com/Strg-Alt-Entf-0x00/pulsevad/actions/workflows/ci.yml)
-[![C++](https://img.shields.io/badge/C++-20-orange.svg)](https://isocpp.org/)
+[![C++ standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](CMakeLists.txt)
 
 Portable C++20 inference and windowed streaming adapter for the PulseVAD 2.1k
 model. The runtime has no Python, ONNX Runtime, GGML, ESP-IDF, or network
