@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -552,6 +553,7 @@ std::string sha256(const std::vector<std::uint8_t>& input) {
         state[4] += e; state[5] += f; state[6] += g; state[7] += h;
     }
     std::ostringstream result;
+    result.imbue(std::locale::classic());
     result << std::hex << std::setfill('0');
     for (const std::uint32_t word : state) result << std::setw(8) << word;
     return result.str();
@@ -628,6 +630,7 @@ std::vector<float> read_npy(const std::vector<std::uint8_t>& bytes) {
     }
     const std::string shape = header.substr(shape_open + 1, shape_close - shape_open - 1);
     std::istringstream shape_stream(shape);
+    shape_stream.imbue(std::locale::classic());
     std::size_t rows = 0, columns = 0;
     char comma = 0;
     if (!(shape_stream >> rows >> comma >> columns) || comma != ',' ||
@@ -692,6 +695,7 @@ std::vector<float> read_npy(const std::vector<std::uint8_t>& bytes) {
 
 std::string cpp_float(float value) {
     std::ostringstream output;
+    output.imbue(std::locale::classic());
     output << std::setprecision(9) << std::defaultfloat << value;
     std::string literal = output.str();
     if (literal.find('.') == std::string::npos && literal.find('e') == std::string::npos &&

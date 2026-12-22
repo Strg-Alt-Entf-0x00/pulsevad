@@ -26,13 +26,15 @@ On Windows, configure, build, test, install, validate the installed CMake
 package with a separate consumer, and create a ZIP package with:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Release
+powershell -ExecutionPolicy Bypass -File build.ps1 -Configuration Release -Architecture arm64
 ```
 
-Use `-Configuration Debug` for a Debug build. Build and test logs are recorded
-automatically. The cross-platform CI workflow builds and tests on Windows,
-Linux, and macOS. Target-specific development builds do not run the release
-install and packaging steps.
+`-Architecture` accepts `x86`, `x64`, or `arm64` and defaults to the host
+architecture. `-Generator` can override the default `Visual Studio 17 2022`
+generator for native builds. Use `-Configuration Debug` for a Debug build. Build
+and test logs are recorded automatically. The cross-platform CI workflow builds
+and tests on Windows (`x86`, `x64`, `arm64`), Linux, and macOS. Target-specific
+development builds do not run the release install and packaging steps.
 
 To evaluate a local WAV file or directory, replace the example path with a
 file or directory that exists on your machine:
@@ -113,6 +115,18 @@ concurrently.
 ## Performance reference
 
 ### Native C++ versus the official Python implementation
+
+> Historical baseline note: the timing and parity measurements in this section
+> were recorded on 2026-12-15/16 with the earlier radix-2 frontend and scalar
+> inference implementation. They have not yet been rerun on the 714,000-window
+> AVA-Speech corpus with the current radix-4 real-FFT / SIMD (NEON, SSE2,
+> scalar fallback) implementation; differential tests against that earlier
+> implementation across 1,027 synthetic signals (1,381,315 floats) measured
+> `0 / 0 / 0` decision disagreements at thresholds `0.30 / 0.50 / 0.70` across
+> all four backends, with max probability difference `7.15e-7` (ARM64 NEON),
+> `2.91e-7` (x64 SSE2), `3.87e-7` (x86 SSE2), and `5.96e-7` (x86 IA32 scalar),
+> and max feature difference at most `1.62e-5` (scalar x87 intermediate
+> precision; `3.58e-6` SSE2, `1.49e-8` NEON).
 
 The full comparison ran from **2026-12-15 23:57:06** to **2026-12-16
 00:05:19 (UTC+01:00)**. The native scoring pass ran from **23:57:15 to
@@ -225,18 +239,43 @@ requires the converted PulseVAD runtime model. To build and run it on Windows:
 .\build.ps1 -Benchmarks
 .\benchmarks\run_benchmark.ps1 `
   -ModelPath "<path-to-pulsevad-model.pulsevad>" `
+  -Architecture arm64 `
   -Repeats 500 -Warmups 20
 ```
 
-`-CorpusDirectory` is optional and accepts a directory of externally supplied
+`-Architecture` accepts `x86`, `x64`, or `arm64` and defaults to the host
+architecture. `-CorpusDirectory` is optional and accepts a directory of externally supplied
 16 kHz mono PCM16 WAV files; files are processed recursively. No corpus is
 downloaded and Python is not needed. The runner records the model SHA-256,
 corpus manifest hash, and available machine metadata.
 
+### ARM64 Windows synthetic benchmark
+
+Measured on 2026-12-22 (UTC) on Windows 11 Home ARM64 (build 26100), Qualcomm
+Snapdragon 7c Gen 2 (8 cores, big.LITTLE Kryo 468 Gold/Silver, 3.6 GiB RAM),
+using generated 16 kHz two-tone synthetic windows and the converted runtime
+model (SHA-256
+`63e54909c1d1f1cf672f72e73876fcda6959d24c0476673c9b4e358a9df2823d`):
+
+| Compiler (Release, unpinned) | Timestamp (UTC) | Warm-ups / Windows | min | p50 | mean | p95 | p99 | stddev | p50 RTF | Mean RTF | Mean probability |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| MSVC 19.44.35230.0 (ARM64) | 2026-12-22T23:10:00Z | 20 / 500 | 0.09156 ms | 0.09182 ms | 0.09263 ms | 0.09365 ms | 0.09813 ms | 0.00982 ms | 2,178.1x | 2,159.2x | `0.0522147` |
+| MSVC 19.44.35230.0 (ARM64) | 2026-12-22T23:10:05Z | 50 / 2,000 | 0.09422 ms | 0.09505 ms | 0.09654 ms | 0.09708 ms | 0.10474 ms | 0.02610 ms | 2,104.1x | 2,071.8x | `0.0518432` |
+
+These runs did not pin thread affinity or control thermal state. Because this
+big.LITTLE SoC pairs performance cores with slower efficiency cores, unpinned
+threads can show higher tail latencies when scheduled onto efficiency cores
+(for example, an earlier unpinned Clang 23.1.6 LLVM-MinGW ARM64 run on the same
+model recorded `min = 0.08193 ms`, `p50 = 0.34964 ms`, `mean = 0.36907 ms`,
+`p95 = 0.83656 ms`, `p99 = 2.42406 ms`, and the same mean probability
+`0.0518432` over 2,000 windows). Native x64 and x86 SSE2 timings for the
+current implementation have not yet been measured on native x86/x64 hardware.
+
 ### Historical synthetic single-window benchmark
 
-One Release-mode run on Windows 11 Pro, recorded 2026-12-13 03:18:49
-(UTC+01:00), using MSVC 19.50.35722.0 and an AMD Ryzen 7 9800X3D:
+One Release-mode run with the earlier radix-2 frontend on Windows 11 Pro,
+recorded 2026-12-13 03:18:49 (UTC+01:00), using MSVC 19.50.35722.0 and an AMD
+Ryzen 7 9800X3D:
 
 | Measurement | Result |
 | --- | ---: |

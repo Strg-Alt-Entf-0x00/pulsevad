@@ -27,6 +27,7 @@ struct FileSummary {
     std::size_t partial_samples = 0;
     double mean_probability = 0.0;
     float maximum_probability = 0.0F;
+    std::array<std::size_t, 3> threshold_counts{};
     std::array<double, 3> threshold_fractions{};
     std::vector<double> inference_ms;
 };
@@ -85,14 +86,16 @@ FileSummary evaluate_file(
         summary.maximum_probability = std::max(summary.maximum_probability, probability);
         for (std::size_t index = 0; index < thresholds.size(); ++index) {
             if (probability >= thresholds[index]) {
-                summary.threshold_fractions[index] += 1.0;
+                ++summary.threshold_counts[index];
             }
         }
     }
 
     summary.mean_probability = probability_sum / static_cast<double>(summary.windows);
-    for (double& fraction : summary.threshold_fractions) {
-        fraction /= static_cast<double>(summary.windows);
+    for (std::size_t index = 0; index < thresholds.size(); ++index) {
+        summary.threshold_fractions[index] =
+            static_cast<double>(summary.threshold_counts[index]) /
+            static_cast<double>(summary.windows);
     }
     return summary;
 }
@@ -183,9 +186,7 @@ int run(const std::filesystem::path& input_path) {
             summary.inference_ms.begin(),
             summary.inference_ms.end());
         for (std::size_t index = 0; index < thresholds.size(); ++index) {
-            threshold_counts[index] += static_cast<std::size_t>(
-                std::llround(summary.threshold_fractions[index] *
-                             static_cast<double>(summary.windows)));
+            threshold_counts[index] += summary.threshold_counts[index];
         }
     }
 

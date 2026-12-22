@@ -1,7 +1,13 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 
-add_executable(pulsevad-benchmark benchmark_pulsevad.cpp)
+add_executable(pulsevad-benchmark
+    benchmark_pulsevad.cpp
+    "${PROJECT_SOURCE_DIR}/examples/pulsevad_wav_inference/wav_reader.cpp"
+)
 target_link_libraries(pulsevad-benchmark PRIVATE PulseVAD::pulsevad)
+target_include_directories(pulsevad-benchmark PRIVATE
+    "${PROJECT_SOURCE_DIR}/examples/pulsevad_wav_inference"
+)
 target_compile_features(pulsevad-benchmark PRIVATE cxx_std_20)
 
 find_package(Git QUIET)

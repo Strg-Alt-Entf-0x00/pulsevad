@@ -4,7 +4,10 @@
 #include "inference.hpp"
 #include "model.hpp"
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -24,9 +27,21 @@ void validate_config(const Config& config) {
 }
 
 void validate_samples(std::span<const float> samples) {
-    for (const float sample : samples) {
-        if (!std::isfinite(sample)) {
+    if constexpr (std::numeric_limits<float>::is_iec559 && sizeof(float) == 4) {
+        constexpr std::uint32_t exponent_mask = 0x7f800000U;
+        std::uint32_t non_finite = 0U;
+        for (const float sample : samples) {
+            non_finite |= static_cast<std::uint32_t>(
+                (std::bit_cast<std::uint32_t>(sample) & exponent_mask) == exponent_mask);
+        }
+        if (non_finite != 0U) {
             throw std::invalid_argument("PulseVAD audio samples must all be finite");
+        }
+    } else {
+        for (const float sample : samples) {
+            if (!std::isfinite(sample)) {
+                throw std::invalid_argument("PulseVAD audio samples must all be finite");
+            }
         }
     }
 }
@@ -124,20 +139,39 @@ std::vector<WindowResult> StreamingDetector::push(
         (buffered_samples_ + mono_16khz_samples.size()) / window_samples;
     results.reserve(full_windows);
 
-    for (const float sample : mono_16khz_samples) {
-        window_[buffered_samples_++] = sample;
-        ++samples_seen_;
-        if (buffered_samples_ == window_samples) {
-            const float probability = detector_.probability(window_);
-            const bool is_speech = segmenter_.push(probability);
-            results.push_back(WindowResult{
-                samples_seen_ - window_samples,
-                samples_seen_,
-                probability,
-                is_speech,
-            });
+    const float* cursor = mono_16khz_samples.data();
+    std::size_t remaining = mono_16khz_samples.size();
+    while (remaining > 0) {
+        const float* window_data = nullptr;
+        if (buffered_samples_ == 0 && remaining >= window_samples) {
+            window_data = cursor;
+            cursor += window_samples;
+            remaining -= window_samples;
+            samples_seen_ += window_samples;
+        } else {
+            const std::size_t needed = window_samples - buffered_samples_;
+            const std::size_t copy_count = std::min(needed, remaining);
+            std::copy_n(cursor, copy_count, window_.data() + buffered_samples_);
+            cursor += copy_count;
+            remaining -= copy_count;
+            buffered_samples_ += copy_count;
+            samples_seen_ += copy_count;
+            if (buffered_samples_ < window_samples) {
+                break;
+            }
+            window_data = window_.data();
             buffered_samples_ = 0;
         }
+
+        const float probability = detector_.probability(
+            std::span<const float>(window_data, window_samples));
+        const bool is_speech = segmenter_.push(probability);
+        results.push_back(WindowResult{
+            samples_seen_ - window_samples,
+            samples_seen_,
+            probability,
+            is_speech,
+        });
     }
     return results;
 }

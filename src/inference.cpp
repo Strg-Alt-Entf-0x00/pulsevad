@@ -1,4 +1,5 @@
 #include "inference.hpp"
+#include "simd.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,18 +11,19 @@ namespace pulsevad::detail {
 namespace {
 
 constexpr std::size_t frame_count = 21;
-constexpr std::size_t max_channels = 128;
+constexpr std::size_t max_channels = 12;
+constexpr std::size_t residual_channels = 8;
 constexpr std::size_t max_feature_values = max_channels * frame_count;
-constexpr std::size_t residual_values = 64 * frame_count;
+constexpr std::size_t residual_values = residual_channels * frame_count;
 
 using Buffer = std::array<float, max_feature_values>;
 using ResidualBuffer = std::array<float, residual_values>;
 
 struct Workspace {
-    Buffer first{};
-    Buffer second{};
-    ResidualBuffer residual{};
-    ResidualBuffer main_branch{};
+    alignas(16) Buffer first;
+    alignas(16) Buffer second;
+    alignas(16) ResidualBuffer residual;
+    alignas(16) ResidualBuffer main_branch;
 };
 
 void pointwise(
@@ -31,19 +33,50 @@ void pointwise(
     std::span<const float> weights,
     std::span<const float> biases,
     bool relu,
-    std::span<float> output) {
+    std::span<float> output) noexcept {
     for (std::size_t out_channel = 0; out_channel < output_channels; ++out_channel) {
         const std::size_t output_offset = out_channel * frame_count;
         const std::size_t weight_offset = out_channel * input_channels;
         const float bias = biases.empty() ? 0.0F : biases[out_channel];
-        for (std::size_t frame = 0; frame < frame_count; ++frame) {
-            float value = bias;
-            for (std::size_t in_channel = 0; in_channel < input_channels; ++in_channel) {
-                value += input[in_channel * frame_count + frame] *
-                         weights[weight_offset + in_channel];
-            }
-            output[output_offset + frame] =
-                relu ? std::max(value, 0.0F) : value;
+        using simd::F32x4;
+        using simd::load_f32x4;
+        using simd::max;
+        using simd::mul_add;
+        using simd::splat_f32x4;
+        using simd::store_f32x4;
+        F32x4 acc0 = splat_f32x4(bias);
+        F32x4 acc1 = acc0;
+        F32x4 acc2 = acc0;
+        F32x4 acc3 = acc0;
+        F32x4 acc4 = acc0;
+        float acc5 = bias;
+        for (std::size_t in_channel = 0; in_channel < input_channels; ++in_channel) {
+            const float weight = weights[weight_offset + in_channel];
+            const F32x4 wv = splat_f32x4(weight);
+            const float* row = input.data() + in_channel * frame_count;
+            acc0 = mul_add(load_f32x4(row), wv, acc0);
+            acc1 = mul_add(load_f32x4(row + 4), wv, acc1);
+            acc2 = mul_add(load_f32x4(row + 8), wv, acc2);
+            acc3 = mul_add(load_f32x4(row + 12), wv, acc3);
+            acc4 = mul_add(load_f32x4(row + 16), wv, acc4);
+            acc5 += row[20] * weight;
+        }
+        float* out_row = output.data() + output_offset;
+        if (relu) {
+            const F32x4 zero = splat_f32x4(0.0F);
+            store_f32x4(out_row, max(acc0, zero));
+            store_f32x4(out_row + 4, max(acc1, zero));
+            store_f32x4(out_row + 8, max(acc2, zero));
+            store_f32x4(out_row + 12, max(acc3, zero));
+            store_f32x4(out_row + 16, max(acc4, zero));
+            out_row[20] = std::max(acc5, 0.0F);
+        } else {
+            store_f32x4(out_row, acc0);
+            store_f32x4(out_row + 4, acc1);
+            store_f32x4(out_row + 8, acc2);
+            store_f32x4(out_row + 12, acc3);
+            store_f32x4(out_row + 16, acc4);
+            out_row[20] = acc5;
         }
     }
 }
@@ -55,22 +88,26 @@ void depthwise(
     int padding,
     int dilation,
     std::span<const float> weights,
-    std::span<float> output) {
+    std::span<float> output) noexcept {
+    constexpr int frames = static_cast<int>(frame_count);
     for (std::size_t channel = 0; channel < channels; ++channel) {
         const std::size_t channel_offset = channel * frame_count;
         const std::size_t weight_offset = channel * kernel_size;
-        for (int frame = 0; frame < static_cast<int>(frame_count); ++frame) {
-            float value = 0.0F;
-            for (std::size_t kernel = 0; kernel < kernel_size; ++kernel) {
-                const int input_frame =
-                    frame - padding + static_cast<int>(kernel) * dilation;
-                if (input_frame >= 0 &&
-                    input_frame < static_cast<int>(frame_count)) {
-                    value += input[channel_offset + static_cast<std::size_t>(input_frame)] *
-                             weights[weight_offset + kernel];
-                }
+        const float* in_row = input.data() + channel_offset;
+        std::array<float, frame_count> accumulator{};
+        for (std::size_t kernel = 0; kernel < kernel_size; ++kernel) {
+            const int shift = static_cast<int>(kernel) * dilation - padding;
+            const int frame_begin = std::max(0, -shift);
+            const int frame_end = std::min(frames, frames - shift);
+            const float weight = weights[weight_offset + kernel];
+            for (int frame = frame_begin; frame < frame_end; ++frame) {
+                accumulator[static_cast<std::size_t>(frame)] +=
+                    in_row[frame + shift] * weight;
             }
-            output[channel_offset + static_cast<std::size_t>(frame)] = value;
+        }
+        float* out_row = output.data() + channel_offset;
+        for (std::size_t frame = 0; frame < frame_count; ++frame) {
+            out_row[frame] = accumulator[frame];
         }
     }
 }

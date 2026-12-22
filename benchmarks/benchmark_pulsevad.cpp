@@ -1,16 +1,18 @@
 #include <pulsevad/pulsevad.hpp>
 
+#include "wav_reader.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <locale>
 #include <numeric>
 #include <numbers>
 #include <sstream>
@@ -149,8 +151,21 @@ double median(std::vector<double> values) {
         : values[middle];
 }
 
+double standardDeviation(const std::vector<double>& values, double mean) {
+    if (values.size() < 2) {
+        return 0.0;
+    }
+    double sumSquared = 0.0;
+    for (const double value : values) {
+        const double delta = value - mean;
+        sumSquared += delta * delta;
+    }
+    return std::sqrt(sumSquared / static_cast<double>(values.size() - 1));
+}
+
 std::string jsonEscape(std::string_view value) {
     std::ostringstream escaped;
+    escaped.imbue(std::locale::classic());
     for (const unsigned char character : value) {
         switch (character) {
         case '"': escaped << "\\\""; break;
@@ -184,6 +199,7 @@ std::string utcRunId() {
     gmtime_r(&time, &utc);
 #endif
     std::ostringstream result;
+    result.imbue(std::locale::classic());
     result << std::put_time(&utc, "%Y%m%dT%H%M%S")
            << std::setw(3) << std::setfill('0')
            << (milliseconds.count() % 1000) << 'Z';
@@ -202,6 +218,7 @@ std::string utcTimestamp() {
     gmtime_r(&time, &utc);
 #endif
     std::ostringstream result;
+    result.imbue(std::locale::classic());
     result << std::put_time(&utc, "%Y-%m-%dT%H:%M:%S")
            << '.' << std::setw(3) << std::setfill('0')
            << (milliseconds.count() % 1000) << 'Z';
@@ -253,8 +270,10 @@ fs::path writeReport(
 
     const double mean = std::accumulate(timings.begin(), timings.end(), 0.0) /
         static_cast<double>(timings.size());
+    const double stddev = standardDeviation(timings, mean);
     const auto bounds = std::minmax_element(timings.begin(), timings.end());
     std::ostringstream report;
+    report.imbue(std::locale::classic());
     report << std::setprecision(17)
            << "{\n"
            << "  \"schema_version\": 1,\n"
@@ -293,6 +312,8 @@ fs::path writeReport(
            << ", \"mean_ms\": " << mean
            << ", \"median_ms\": " << median(timings)
            << ", \"p95_nearest_rank_ms\": " << percentile(timings, 0.95)
+           << ", \"p99_nearest_rank_ms\": " << percentile(timings, 0.99)
+           << ", \"stddev_ms\": " << stddev
            << ", \"min_ms\": " << *bounds.first
            << ", \"max_ms\": " << *bounds.second
            << ", \"realtime_factor\": "
@@ -329,66 +350,6 @@ fs::path writeReport(
                                  output.string());
     }
     return output;
-}
-
-std::vector<float> readPcm16MonoWav(const fs::path& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        throw std::runtime_error("Could not open WAV: " + path.string());
-    }
-    char header[12]{};
-    file.read(header, sizeof(header));
-    if (std::memcmp(header, "RIFF", 4) != 0 || std::memcmp(header + 8, "WAVE", 4) != 0) {
-        throw std::runtime_error("Not a RIFF/WAVE file: " + path.string());
-    }
-    std::uint16_t format = 0;
-    std::uint16_t channels = 0;
-    std::uint32_t sampleRate = 0;
-    std::uint16_t bitsPerSample = 0;
-    std::uint64_t dataOffset = 0;
-    std::uint64_t dataSize = 0;
-    while (file) {
-        char chunkId[4]{};
-        std::uint32_t chunkSize = 0;
-        file.read(chunkId, 4);
-        file.read(reinterpret_cast<char*>(&chunkSize), 4);
-        if (!file) {
-            break;
-        }
-        if (std::memcmp(chunkId, "fmt ", 4) == 0) {
-            if (chunkSize < 16) {
-                throw std::runtime_error("Invalid WAV fmt chunk: " + path.string());
-            }
-            file.read(reinterpret_cast<char*>(&format), 2);
-            file.read(reinterpret_cast<char*>(&channels), 2);
-            file.read(reinterpret_cast<char*>(&sampleRate), 4);
-            file.seekg(6, std::ios::cur);
-            file.read(reinterpret_cast<char*>(&bitsPerSample), 2);
-            if (chunkSize > 16) {
-                file.seekg(static_cast<std::streamoff>(chunkSize - 16), std::ios::cur);
-            }
-        } else if (std::memcmp(chunkId, "data", 4) == 0) {
-            dataOffset = static_cast<std::uint64_t>(file.tellg());
-            dataSize = chunkSize;
-            break;
-        } else {
-            file.seekg(chunkSize, std::ios::cur);
-        }
-    }
-    if (format != 1 || channels != 1 || sampleRate != pulsevad::sample_rate_hz ||
-        bitsPerSample != 16 || dataSize == 0) {
-        throw std::runtime_error(
-            "Corpus WAV must be PCM16 mono 16000 Hz: " + path.string());
-    }
-    file.seekg(static_cast<std::streamoff>(dataOffset), std::ios::beg);
-    const std::size_t frameCount = dataSize / 2;
-    std::vector<std::int16_t> pcm(frameCount);
-    file.read(reinterpret_cast<char*>(pcm.data()), static_cast<std::streamsize>(dataSize));
-    std::vector<float> samples(frameCount);
-    for (std::size_t index = 0; index < frameCount; ++index) {
-        samples[index] = static_cast<float>(pcm[index]) / 32768.0f;
-    }
-    return samples;
 }
 
 } // namespace
@@ -450,8 +411,11 @@ int main(int argc, char** argv) try {
               << "Warm-up windows: " << options.warmups << "\n"
               << "Timed synthetic windows: " << windowCount << "\n"
               << "Mean: " << meanMs << " ms/window\n"
+              << "p50: " << median(timings) << " ms/window\n"
               << "p95: " << percentile(timings, 0.95) << " ms/window\n"
-              << "Mean RTF: " << meanRtf << "\n"
+              << "p99: " << percentile(timings, 0.99) << " ms/window\n"
+              << "Stddev: " << standardDeviation(timings, meanMs) << " ms\n"
+              << "Mean RTF: " << meanRtf << "x\n"
               << "Mean probability: "
               << probabilitySum / static_cast<double>(timings.size()) << "\n";
     std::size_t corpusFiles = 0;
@@ -466,7 +430,8 @@ int main(int argc, char** argv) try {
         }
         std::sort(corpusPaths.begin(), corpusPaths.end());
         for (const fs::path& path : corpusPaths) {
-            const std::vector<float> samples = readPcm16MonoWav(path);
+            const std::vector<float> samples =
+                pulsevad::examples::read_pcm16_mono_16khz_wav(path);
             for (std::size_t offset = 0;
                  offset + pulsevad::window_samples <= samples.size();
                  offset += pulsevad::window_samples) {

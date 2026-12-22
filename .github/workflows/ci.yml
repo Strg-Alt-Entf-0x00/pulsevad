@@ -3,21 +3,48 @@ name: CMake CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 2
 
 jobs:
-  build-and-test:
-    permissions:
-      contents: read
+  windows:
+    runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        architecture: [x86, x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, install, package, and compile benchmarks
+        shell: pwsh
+        run: ./build.ps1 -Architecture ${{ matrix.architecture }} -Benchmarks
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B .builds/ci -DBUILD_TESTING=ON
+        run: >-
+          cmake -S . -B .builds/ci
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=ON
+          -DPULSEVAD_BUILD_BENCHMARKS=ON
       - name: Build
         run: cmake --build .builds/ci --config Release --parallel
       - name: Test
         run: ctest --test-dir .builds/ci --build-config Release --output-on-failure
+      - name: Install and verify package consumer
+        run: |
+          cmake --install .builds/ci --config Release --prefix .dist/ci
+          cmake -S tests/package-consumer -B .builds/ci-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${PWD}/.dist/ci"
+          cmake --build .builds/ci-consumer --config Release --parallel
+          ctest --test-dir .builds/ci-consumer --build-config Release --output-on-failure

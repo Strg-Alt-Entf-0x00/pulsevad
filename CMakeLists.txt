@@ -12,6 +12,57 @@ option(PULSEVAD_BUILD_EXAMPLES "Build the standalone usage examples" ${PROJECT_I
 option(PULSEVAD_BUILD_WASAPI_MANUAL_TEST
     "Build the optional Windows WASAPI microphone manual test" OFF)
 
+set(PULSEVAD_ARCHITECTURE "" CACHE STRING "Target architecture")
+set_property(CACHE PULSEVAD_ARCHITECTURE PROPERTY STRINGS x86 x64 arm64)
+
+function(pulsevad_normalize_architecture value output_variable)
+    string(TOLOWER "${value}" _architecture)
+    if(_architecture STREQUAL "win32" OR
+       _architecture MATCHES "^(x86|i[3-6]86)$")
+        set(_architecture "x86")
+    elseif(_architecture MATCHES "^(x64|amd64|x86_64)$")
+        set(_architecture "x64")
+    elseif(_architecture MATCHES "^(arm64|aarch64)$")
+        set(_architecture "arm64")
+    else()
+        set(_architecture "")
+    endif()
+    set(${output_variable} "${_architecture}" PARENT_SCOPE)
+endfunction()
+
+if(CMAKE_VS_PLATFORM_NAME)
+    pulsevad_normalize_architecture("${CMAKE_VS_PLATFORM_NAME}" _platform_architecture)
+    if(NOT _platform_architecture)
+        message(FATAL_ERROR
+            "Unsupported Visual Studio platform '${CMAKE_VS_PLATFORM_NAME}'.")
+    endif()
+    if(PULSEVAD_ARCHITECTURE)
+        pulsevad_normalize_architecture("${PULSEVAD_ARCHITECTURE}" _requested_architecture)
+        if(NOT _requested_architecture STREQUAL _platform_architecture)
+            message(FATAL_ERROR
+                "PULSEVAD_ARCHITECTURE (${PULSEVAD_ARCHITECTURE}) does not match the Visual Studio platform (${CMAKE_VS_PLATFORM_NAME}).")
+        endif()
+    endif()
+    set(PULSEVAD_ARCHITECTURE "${_platform_architecture}" CACHE STRING
+        "Target architecture" FORCE)
+elseif(NOT PULSEVAD_ARCHITECTURE)
+    set(_detected_architecture "${CMAKE_SYSTEM_PROCESSOR}")
+    if(NOT _detected_architecture AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(_detected_architecture "x86")
+    elseif(NOT _detected_architecture AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(_detected_architecture "x64")
+    endif()
+    pulsevad_normalize_architecture("${_detected_architecture}" PULSEVAD_ARCHITECTURE)
+endif()
+
+pulsevad_normalize_architecture("${PULSEVAD_ARCHITECTURE}" _normalized_architecture)
+if(NOT _normalized_architecture)
+    message(FATAL_ERROR
+        "Unable to determine target architecture. Set PULSEVAD_ARCHITECTURE to x86, x64, or arm64.")
+endif()
+set(PULSEVAD_ARCHITECTURE "${_normalized_architecture}" CACHE STRING
+    "Target architecture" FORCE)
+
 add_library(pulsevad STATIC
     src/frontend.cpp
     src/inference.cpp
@@ -148,17 +199,18 @@ install(FILES LICENSE THIRD_PARTY_NOTICES.md
     DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/PulseVAD
 )
 
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _pulsevad_package_architecture)
-if(_pulsevad_package_architecture MATCHES "^(amd64|x86_64)$")
-    set(_pulsevad_package_architecture "x64")
-elseif(_pulsevad_package_architecture MATCHES "^(arm64|aarch64)$")
-    set(_pulsevad_package_architecture "arm64")
-elseif(_pulsevad_package_architecture MATCHES "^(win32|x86|i[3-6]86)$")
-    set(_pulsevad_package_architecture "x86")
+if(PROJECT_IS_TOP_LEVEL)
+    set(CPACK_GENERATOR "ZIP")
+    set(CPACK_PACKAGE_NAME "PulseVAD")
+    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+    set(CPACK_PACKAGE_FILE_NAME
+        "PulseVAD-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${PULSEVAD_ARCHITECTURE}")
+    include(CPack)
+
+    message(STATUS "${PROJECT_NAME} ${PROJECT_VERSION}")
+    message(STATUS "  C++ standard: C++20")
+    message(STATUS "  Architecture: ${PULSEVAD_ARCHITECTURE}")
+    message(STATUS "  Examples: ${PULSEVAD_BUILD_EXAMPLES}")
+    message(STATUS "  Tests: ${BUILD_TESTING}")
+    message(STATUS "  Benchmarks: ${PULSEVAD_BUILD_BENCHMARKS}")
 endif()
-set(CPACK_GENERATOR "ZIP")
-set(CPACK_PACKAGE_NAME "PulseVAD")
-set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-set(CPACK_PACKAGE_FILE_NAME
-    "PulseVAD-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${_pulsevad_package_architecture}")
-include(CPack)

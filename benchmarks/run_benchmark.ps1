@@ -5,6 +5,8 @@ param(
     [string]$CorpusDirectory,
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
+    [ValidateSet('x86', 'x64', 'arm64')]
+    [string]$Architecture,
     [ValidateRange(1, 10000)]
     [int]$Repeats = 500,
     [ValidateRange(0, 10000)]
@@ -15,6 +17,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+if (-not $Architecture) {
+    $detected = $env:PROCESSOR_ARCHITEW6432
+    if (-not $detected) { $detected = $env:PROCESSOR_ARCHITECTURE }
+    if (-not $detected) {
+        $detected = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    }
+    switch -Regex ($detected.ToLowerInvariant()) {
+        '^(arm64|aarch64)$' { $Architecture = 'arm64' }
+        '^(amd64|x64|x86_64)$' { $Architecture = 'x64' }
+        '^(x86|i[3-6]86)$' { $Architecture = 'x86' }
+        default { throw "Unsupported host architecture: $detected" }
+    }
+}
+$Architecture = $Architecture.ToLowerInvariant()
 $resolvedOutputPath = $null
 if ($OutputPath) {
     $resolvedOutputPath = if ([System.IO.Path]::IsPathRooted($OutputPath)) {
@@ -31,7 +47,7 @@ $modelSha256 = (Get-FileHash -LiteralPath $resolvedModel -Algorithm SHA256 -Erro
 $buildDirectory = if ($BuildDirectory) {
     (Resolve-Path -LiteralPath $BuildDirectory -ErrorAction Stop).Path
 } else {
-    Join-Path $projectRoot (Join-Path '.builds' (Join-Path 'CPU' $Configuration))
+    Join-Path $projectRoot (Join-Path '.builds' "$Configuration-$Architecture")
 }
 $projectPrefix = [System.IO.Path]::GetFullPath($projectRoot).TrimEnd([char[]]@('\', '/')) +
     [System.IO.Path]::DirectorySeparatorChar

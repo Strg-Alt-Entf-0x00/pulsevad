@@ -25,7 +25,8 @@ add_test(
         "${CMAKE_GENERATOR}"
         "${CMAKE_GENERATOR_PLATFORM}"
         "${CMAKE_GENERATOR_TOOLSET}"
-        "${CMAKE_CXX_COMPILER}")
+        "${CMAKE_CXX_COMPILER}"
+        "${CMAKE_CXX_COMPILER_ID}")
 
 set(PULSEVAD_PINNED_CHECKPOINT
     "${CMAKE_CURRENT_SOURCE_DIR}/../../.models/py/pulsevad_2.1k.pth")

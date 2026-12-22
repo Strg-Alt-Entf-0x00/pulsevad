@@ -182,7 +182,8 @@ std::string quote_argument(const std::string& argument) {
 #endif
 
 void compile_generated_header(const std::filesystem::path& output_directory,
-                             const std::string& compiler) {
+                             const std::string& compiler,
+                             const std::string& compiler_id) {
     const std::filesystem::path source = output_directory / "compile_generated.cpp";
     {
         std::ofstream code(source);
@@ -195,29 +196,48 @@ void compile_generated_header(const std::filesystem::path& output_directory,
         if (!code) throw std::runtime_error("failed writing generated-header compile test");
     }
 #ifdef _WIN32
-    char* include_value = nullptr;
-    size_t include_length = 0;
-    const errno_t include_result =
-        _dupenv_s(&include_value, &include_length, "INCLUDE");
-    if (include_value != nullptr) {
-        std::free(include_value);
-    }
-    if (include_result != 0 || include_length == 0) {
-        std::cout << "Generated-header compile check skipped without a developer compiler environment.\n";
+    const std::filesystem::path executable = output_directory / "generated-header-check.exe";
+    const std::string source_arg = source.string();
+    if (compiler_id == "MSVC") {
+        char* include_value = nullptr;
+        size_t include_length = 0;
+        const errno_t include_result =
+            _dupenv_s(&include_value, &include_length, "INCLUDE");
+        if (include_value != nullptr) {
+            std::free(include_value);
+        }
+        if (include_result != 0 || include_length == 0) {
+            std::cout << "Generated-header compile check skipped without a developer compiler environment.\n";
+            return;
+        }
+        const std::string include_arg = "/I" + output_directory.string();
+        const std::string output_arg = "/Fe:" + executable.string();
+        const char* arguments[] = {
+            compiler.c_str(),
+            "/nologo",
+            "/std:c++20",
+            "/EHsc",
+            include_arg.c_str(),
+            source_arg.c_str(),
+            output_arg.c_str(),
+            nullptr,
+        };
+        const intptr_t result = _spawnv(_P_WAIT, compiler.c_str(), arguments);
+        if (result != 0) {
+            throw std::runtime_error("generated model_data.hpp did not compile");
+        }
         return;
     }
-    const std::filesystem::path executable = output_directory / "generated-header-check.exe";
-    const std::string include_arg = "/I" + output_directory.string();
-    const std::string output_arg = "/Fe:" + executable.string();
-    const std::string source_arg = source.string();
+    const std::string include_dir = output_directory.string();
+    const std::string output_path = executable.string();
     const char* arguments[] = {
-        "cl",
-        "/nologo",
-        "/std:c++20",
-        "/EHsc",
-        include_arg.c_str(),
+        compiler.c_str(),
+        "-std=c++20",
+        "-I",
+        include_dir.c_str(),
         source_arg.c_str(),
-        output_arg.c_str(),
+        "-o",
+        output_path.c_str(),
         nullptr,
     };
     const intptr_t result = _spawnv(_P_WAIT, compiler.c_str(), arguments);
@@ -225,6 +245,7 @@ void compile_generated_header(const std::filesystem::path& output_directory,
         throw std::runtime_error("generated model_data.hpp did not compile");
     }
 #else
+    (void)compiler_id;
     const std::filesystem::path executable = output_directory / "generated-header-check";
     const std::string compile =
         quote_argument(compiler) +
@@ -242,7 +263,7 @@ void compile_generated_header(const std::filesystem::path& output_directory,
 
 int main(int argc, char** argv) {
     try {
-        require(argc == 7, "expected output directory and C++ compiler");
+        require(argc == 8, "expected output directory, C++ compiler, and compiler ID");
         const std::filesystem::path root(argv[1]);
         std::filesystem::remove_all(root);
         std::filesystem::create_directories(root);
@@ -277,7 +298,7 @@ int main(int argc, char** argv) {
         const std::string preserved_contents(
             (std::istreambuf_iterator<char>(preserved)), std::istreambuf_iterator<char>());
         require(preserved_contents == contents, "existing generated header was modified");
-        compile_generated_header(header.parent_path(), argv[6]);
+        compile_generated_header(header.parent_path(), argv[6], argv[7]);
 
         const std::array<std::pair<std::string_view, std::array<bool, 6>>, 6> invalid_cases{{
             {"extra tensor", {true, false, false, false, false, false}},
