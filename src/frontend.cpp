@@ -22,6 +22,23 @@ constexpr int reflect_padding = fft_size / 2;
 constexpr float preemphasis_alpha = 0.97F;
 constexpr double epsilon = 1.0e-5;
 
+template <std::size_t Quarter>
+void fill_twiddles(
+    std::array<double, Quarter * 3>& re,
+    std::array<double, Quarter * 3>& im) noexcept {
+    constexpr double two_pi = 2.0 * std::numbers::pi_v<double>;
+    constexpr double length = static_cast<double>(Quarter * 4U);
+    for (std::size_t j = 0; j < Quarter; ++j) {
+        const double angle = -two_pi * static_cast<double>(j) / length;
+        re[j] = std::cos(angle);
+        im[j] = std::sin(angle);
+        re[Quarter + j] = std::cos(2.0 * angle);
+        im[Quarter + j] = std::sin(2.0 * angle);
+        re[2U * Quarter + j] = std::cos(3.0 * angle);
+        im[2U * Quarter + j] = std::sin(3.0 * angle);
+    }
+}
+
 struct FrontendTables {
     alignas(16) std::array<double, fft_window_size> hann{};
     std::array<std::uint8_t, rfft_size> rev4{};
@@ -52,24 +69,9 @@ struct FrontendTables {
             rev4[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(reversed);
         }
 
-        auto fill_twiddles = [&](int quarter, auto& re, auto& im) {
-            const int length = quarter * 4;
-            for (int j = 0; j < quarter; ++j) {
-                const double angle = -two_pi * static_cast<double>(j) /
-                                     static_cast<double>(length);
-                const auto index = static_cast<std::size_t>(j);
-                const auto q = static_cast<std::size_t>(quarter);
-                re[index] = std::cos(angle);
-                im[index] = std::sin(angle);
-                re[q + index] = std::cos(2.0 * angle);
-                im[q + index] = std::sin(2.0 * angle);
-                re[2U * q + index] = std::cos(3.0 * angle);
-                im[2U * q + index] = std::sin(3.0 * angle);
-            }
-        };
-        fill_twiddles(4, tw4_re, tw4_im);
-        fill_twiddles(16, tw16_re, tw16_im);
-        fill_twiddles(64, tw64_re, tw64_im);
+        fill_twiddles<4>(tw4_re, tw4_im);
+        fill_twiddles<16>(tw16_re, tw16_im);
+        fill_twiddles<64>(tw64_re, tw64_im);
 
         for (int k = 1; k < rfft_size / 2; ++k) {
             const double angle = -two_pi * static_cast<double>(k) /
